@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: 2026 anderewrey
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Publishes site/ on GitHub Pages, with the docs/ux sketches under design/, when either changes on main (Settings › Pages › Source: GitHub
+# Actions, once). docs/RELEASING.md, GitHub Actions.
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "docs/ux/**", ".github/workflows/site.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      # The Design page (site/design.html) shows the sketches from docs/ux.
+      - name: Site with the sketches
+        run: |
+          mkdir -p _site/design
+          cp -r site/. _site/
+          cp docs/ux/*.dc.html docs/ux/canvas.json _site/design/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

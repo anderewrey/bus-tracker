@@ -1,0 +1,106 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 anderewrey -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bus Tracker Design</title>
+<meta name="description" content="The sketches Bus Tracker's screens and flows are built from.">
+<style>
+:root {
+  --bg: #f7f7f5; --ink: #1d1d1f; --mut: #6b6b70; --line: #d9d9d6;
+  --card: #ffffff; --accent: #2a6fdb;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #141416; --ink: #ececee; --mut: #9a9aa2; --line: #3a3a40; --card: #1f1f23; --accent: #6a9ef0; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--accent); }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+.top { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; }
+.top a.home { font-weight: 700; text-decoration: none; color: var(--ink); }
+h1 { font-size: clamp(36px, 6vw, 56px); line-height: 1.05; margin: 40px 0 12px; letter-spacing: -0.03em; }
+.lead { font-size: 20px; margin: 0 0 40px; max-width: 46ch; color: var(--mut); }
+h2 { font-size: 24px; margin: 40px 0 16px; letter-spacing: -0.01em; }
+.boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 24px; }
+.board { display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: var(--ink); }
+.board .pv { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #f6f6f4; }
+.board iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
+.board b { font-weight: 600; }
+.board:hover .pv { border-color: var(--accent); }
+.empty { color: var(--mut); }
+footer { border-top: 1px solid var(--line); margin-top: 56px; padding: 28px 0 48px; color: var(--mut); font-size: 14px; display: flex; gap: 20px; flex-wrap: wrap; }
+footer a { color: var(--mut); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a class="home" href="./">Bus Tracker</a><a href="guide.html">Guide</a></div>
+
+<h1>Design</h1>
+<p class="lead">The sketches the app's screens and flows are built from. Each one shows the app as it is; open one to see it full size.</p>
+
+<div id="pages"><p class="empty">Loading the sketches…</p></div>
+
+<footer>
+  <a href="./">Home</a>
+  <a href="guide.html">Guide</a>
+  <a href="https://github.com/anderewrey/bus-tracker/tree/main/docs/ux">Sketch sources on GitHub</a>
+  <span>GPL-3.0</span>
+</footer>
+</div>
+<script>
+// The sketches and their titles come from docs/ux, copied to design/ when the site is published.
+(async () => {
+  const root = document.getElementById('pages');
+  let canvas;
+  try {
+    canvas = await (await fetch('design/canvas.json')).json();
+  } catch (e) {
+    root.innerHTML = '<p class="empty">The sketches could not be loaded.</p>';
+    return;
+  }
+  root.innerHTML = '';
+  for (const page of canvas.pages) {
+    const files = canvas.order.filter(f => canvas.boards[f] && canvas.boards[f].page === page.id);
+    if (!files.length) continue;
+    const h = document.createElement('h2');
+    h.textContent = page.name.replace(/^Page \d+ · /, '');
+    root.append(h);
+    const grid = document.createElement('div');
+    grid.className = 'boards';
+    root.append(grid);
+    for (const f of files) {
+      const b = canvas.boards[f];
+      const a = document.createElement('a');
+      a.className = 'board';
+      a.href = 'design/' + f;
+      const pv = document.createElement('div');
+      pv.className = 'pv';
+      const frame = document.createElement('iframe');
+      frame.src = 'design/' + f;
+      frame.loading = 'lazy';
+      frame.tabIndex = -1;
+      frame.title = b.title;
+      frame.width = b.w;
+      frame.height = b.h;
+      pv.append(frame);
+      const t = document.createElement('b');
+      t.textContent = b.title;
+      a.append(pv, t);
+      grid.append(a);
+      // Scales the full-size sketch down to the card's width.
+      const fit = () => {
+        const s = pv.clientWidth / b.w;
+        frame.style.transform = `scale(${s})`;
+        pv.style.height = Math.min(b.h * s, 420) + 'px';
+      };
+      new ResizeObserver(fit).observe(pv);
+    }
+  }
+})();
+</script>
+</body>
+</html>
