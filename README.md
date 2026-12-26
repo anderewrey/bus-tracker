@@ -69,6 +69,7 @@ git config core.hooksPath .githooks
 ```
 
 GitHub Actions runs the same header check, the unit tests and the debug build on every push.
+Its **Trip replay** workflow replays made-up bus trips and expected behaviors are validated.
 Each push to `main` also publishes a pre-release under
 [Releases](https://github.com/anderewrey/bus-tracker/releases), and **Run workflow** promotes a
 tested one to an official version: see [docs/RELEASING.md](docs/RELEASING.md).

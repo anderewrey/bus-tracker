@@ -62,6 +62,8 @@ android {
             signingConfig = appKey
             applicationIdSuffix = testSuffix
             manifestPlaceholders["appLabel"] = testLabel
+            // createDebugUnitTestCoverageReport: what the unit tests reach (DESIGN.md §8, Tests).
+            enableUnitTestCoverage = true
         }
         // Release: optimized by R8, not debuggable. Names are kept (no obfuscation), so logs and
         // crash traces stay readable.

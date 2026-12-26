@@ -423,6 +423,14 @@ The app acts on what BusPlanner notices say, not only rings them. The newest not
 - **UI language:** English only; the text is in the code.
 - **Times on screen: 12-hour style,** like BusPlanner's ("2:51:12 PM"), in `data/Clock.kt`: "Pickup 7:33 AM", "7:03–8:03 AM" (AM or PM once when the range doesn't cross noon, "11:30 AM–12:30 PM" when it does), "checked 2:51:12 PM", "Watching until 8:33 AM", "Next automatic start: Mon Nov 16, 7:03 AM". The Log keeps 24-hour times.
 
+**Tests** (unit tests on the JVM, `app/src/test`)
+- **The decisions are apart from Android:** `monitor/Watcher.kt` decides what each check means for a watched run, and `MonitorService` applies it.
+- **Trip replays** (`replay/`): a test gives a run, its zones and a trip (one made-up position every 30 s) to the app's own `Watcher`, and compares what it decides, with the times. One test class per neighbourhood, with its trips and the zones to combine with them, drawn on the Tests page of `docs/ux`.
+- **Trip replay workflow:** runs these on every push and shows the result on the run's page. CI runs them too.
+- **Coverage:** `./gradlew createDebugUnitTestCoverageReport` (JaCoCo) shows what no test reaches. The Trip replay workflow shows it per file, without the files tied to Android (`scripts/coverage.py`). It is there to find gaps: no minimum to reach.
+- **Made-up data only:** never positions, streets or schools from a real log.
+- **Not covered:** what depends on Android itself, like the real sound and the screens.
+
 **Background work**
 - **Watching:** a foreground service runs only during watching periods, with service type `dataSync`. `location` isn't used, because the app reads the bus position from the server, not the phone's GPS.
 - **Scheduling:** `AlarmManager.setExactAndAllowWhileIdle` with the `SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM` permission. Alarms are re-registered after a reboot (`BOOT_COMPLETED`).

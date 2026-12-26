@@ -56,6 +56,14 @@ between them (0.1), the notifications (0.2).
 - Android system views the user passes through (sound picker, channel settings) are chips
   marked "Android system view".
 
+## Tests page (Page 2)
+
+Where the made-up trips of the tests happen (DESIGN.md §8, Tests).
+
+- One artboard per neighbourhood (one test class), with one map: the streets, the stop, the zones
+  and the usual trip. Another trip there is one sentence under the map, not another map.
+- No times or expected results: they are in the tests.
+
 ## Naming and layout
 
 - **Page N · name**, **Artboard N.M · name**, **Row N.M.K · name** (inside the artboard).

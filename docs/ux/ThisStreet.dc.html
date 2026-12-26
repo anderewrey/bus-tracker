@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>This Street: test trips</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:1326px;height:744px;box-sizing:border-box;padding:28px 32px;font-family:Inter,system-ui,sans-serif;background:#f6f6f4;display:flex;flex-direction:column;gap:18px">
+<div style="font-size:20px;font-weight:600">This Street, That Street and The Other Street: the made-up trips of the tests</div>
+<div style="display:flex;gap:24px;align-items:center;font-size:13px"><span style="display:flex;gap:6px;align-items:center"><span style="width:12px;height:12px;border-radius:50%;background:#2a6fdb"></span>the bus at a check</span><span style="display:flex;gap:6px;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:#fff;border:3px solid #333"></span>the run's stop</span><span style="display:flex;gap:6px;align-items:center"><span style="width:22px;height:14px;border:1.5px dashed #2a6fdb;border-radius:3px"></span>the main zone</span><span style="display:flex;gap:6px;align-items:center"><span style="width:22px;height:14px;border:1.5px dotted #777;border-radius:3px"></span>heads-up zones to choose from, one at a time</span></div>
+<svg width="1260" height="492" viewBox="0 0 1260 492" fill="none" font-size="12" role="img" aria-label="Map: the bus comes from the west on Highway 7, through the heads-up zones, then into Home zone and to the stop" style="background:#fff;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;flex-shrink:0">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#2a6fdb"/></marker></defs>
+<path d="M-80 56 L-22 63 L25 77 L62 95 L221 189 L306 232 L577 345 L622 353 L657 347 L764 320 L945 255 L1038 218 L1177 171 L1263 135 L1317 95 L1345 60" stroke="#d5d5d0" stroke-width="14"/>
+<path d="M1020 225 L1084 348 L1084 367 L1069 398" stroke="#d5d5d0" stroke-width="10"/>
+<path d="M1197 207 L1177 208 L1149 217 L1037 258" stroke="#d5d5d0" stroke-width="10"/>
+<path d="M1061 305 L1176 259 L1188 247 L1193 235 L1197 207" stroke="#d5d5d0" stroke-width="10"/>
+<rect x="383" y="199" width="390" height="208" stroke="#777" stroke-width="1.5" stroke-dasharray="2 4"/>
+<text x="389" y="401" fill="#555" text-anchor="start">Highway 7 zone</text>
+<rect x="383" y="132" width="854" height="341" stroke="#777" stroke-width="1.5" stroke-dasharray="2 4"/>
+<text x="389" y="467" fill="#555" text-anchor="start">Wide zone</text>
+<rect x="968" y="170" width="249" height="265" stroke="#2a6fdb" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="974" y="427" fill="#1d56b0" text-anchor="start">Home zone</text>
+<path d="M-5 -5 L6 0 L-5 5 Z" fill="#2a6fdb" transform="translate(440 294) rotate(23)"/>
+<path d="M-5 -5 L6 0 L-5 5 Z" fill="#2a6fdb" transform="translate(856 292) rotate(-20)"/>
+<path d="M273 222 L304 237 L575 350 L622 358 L658 352 L765 324 L947 259 L1020 230 L1038 263 L1150 221 L1178 213 L1192 210 L1188 234 L1184 244 L1174 255 L1059 300" stroke="#2a6fdb" stroke-width="2" marker-end="url(#a)"/>
+<circle cx="1062" cy="303" r="8" stroke="#333" stroke-width="3"/>
+<circle cx="276" cy="218" r="6" fill="#2a6fdb" stroke="#fff" stroke-width="1.5"/>
+<circle cx="712" cy="331" r="6" fill="#2a6fdb" stroke="#fff" stroke-width="1.5"/>
+<circle cx="934" cy="255" r="6" fill="#2a6fdb" stroke="#fff" stroke-width="1.5"/>
+<circle cx="1035" cy="255" r="6" fill="#2a6fdb" stroke="#fff" stroke-width="1.5"/>
+<circle cx="1116" cy="227" r="6" fill="#2a6fdb" stroke="#fff" stroke-width="1.5"/>
+<circle cx="1062" cy="303" r="6" fill="#2a6fdb" stroke="#fff" stroke-width="1.5"/>
+<text x="300" y="185" fill="#666" text-anchor="start">Highway 7</text>
+<text x="1098" y="362" fill="#666" text-anchor="start">This Street</text>
+<text x="1122" y="254" fill="#666" text-anchor="middle">That Street</text>
+<text x="1158" y="303" fill="#666" text-anchor="middle">The Other Street</text>
+</svg>
+<div style="font-size:12px;color:#333;line-height:1.5"><b>GPS jumps:</b> no position between the start and Home zone.<br><b>Passes first:</b> the bus crosses Home zone on Highway 7, turns back, then comes to the stop.<br><b>To the school:</b> after the stop, the bus goes back west, past the edge of the map, and parks at Sample School.<br><b>From the school:</b> in the afternoon, the bus waits at Sample School, then makes the usual trip.<br><span style="color:#666">Streets simplified from © OpenStreetMap contributors. The stop, the zones and the trips are made up.</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1326,"height":744}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
