@@ -216,7 +216,7 @@ Everything about one run, on one page. **Run setup ›** on the run's map opens 
    - **Bus enters a zone.**
    - **Only at the end of the period.**
 
-   "Leaves" and "enters" are about the main zone unless another zone is picked under them ("Zone: …"). "Enters" only counts once the bus was seen outside the zone in this period, like the school rule, so a bus already inside at the start doesn't end it. A zone rule with no zone, or the school rule with the school's position unknown, ends nothing: only the period's end and the switch do (the page says so in small print). The Alarm switch and the period's end always apply, whatever is chosen. A change applies at once, also while the run is watched.
+   "Leaves" and "enters" are about the main zone unless another zone is picked under them ("Zone: …"). "Enters" only counts once the bus was seen outside the zone in this period, like the school rule, so a bus already inside at the start doesn't end it. A zone rule with no zone, or the school rule with the school's position unknown, ends nothing: only the period's end and the switch do (the page says so in small print). The Alarm switch and the period's end always apply, whatever is chosen. A change made while the run is watched counts from the next time watching starts.
 
 The zones are in the order the bus meets them: heads-up first, then main.
 

@@ -32,6 +32,7 @@ import io.github.anderewrey.bustracker.data.SAME_STOP_M
 import io.github.anderewrey.bustracker.data.autoText
 import io.github.anderewrey.bustracker.data.daysText
 import io.github.anderewrey.bustracker.monitor.Scheduler
+import io.github.anderewrey.bustracker.monitor.SessionMarks
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -277,7 +278,7 @@ object Session {
         )
         AppLog.log("${run.key}: Alarm switch ${if (on) "on" else "off"} for the period ${p.start.format(PERIOD)}–${p.end.toLocalTime()}")
         if (on) {
-            if (hasRung(run.key)) rearm(context, run.key)
+            SessionMarks(context, run.key).switchedOn()
             if (now in p && run.key !in _active.value) MonitorService.start(context, run.key)
         } else if (run.key in _active.value) {
             MonitorService.stop(context, run.key)

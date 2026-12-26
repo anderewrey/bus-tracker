@@ -21,16 +21,9 @@ import io.github.anderewrey.bustracker.Session
 import io.github.anderewrey.bustracker.data.AppSettings
 import io.github.anderewrey.bustracker.data.Run
 import io.github.anderewrey.bustracker.data.RunChange
-import io.github.anderewrey.bustracker.data.EndRule
-import io.github.anderewrey.bustracker.data.EndWatch
 import io.github.anderewrey.bustracker.data.Store
 import java.time.LocalDate
 import io.github.anderewrey.bustracker.data.periodOn
-import io.github.anderewrey.bustracker.data.SchoolArrival
-import io.github.anderewrey.bustracker.data.AT_SCHOOL_M
-import io.github.anderewrey.bustracker.data.alarmArmed
-import io.github.anderewrey.bustracker.data.headsUpZoneOf
-import io.github.anderewrey.bustracker.data.mainZoneOf
 import io.github.anderewrey.bustracker.net.BusAlert
 import io.github.anderewrey.bustracker.net.LoginFailed
 import io.github.anderewrey.bustracker.net.alertsFor
@@ -218,32 +211,32 @@ private fun notifyChanges(context: Context, found: List<RunChange>) {
     AppLog.log("schedule change notification posted")
 }
 
-/** Polls BusPlanner for the monitored runs and keeps one notification per run. */
+/** A run's marks for the day, kept by [Session]. */
+internal class SessionMarks(private val context: Context, private val key: String) : PeriodMarks {
+    override val rang get() = Session.hasRung(key)
+    override val headsUp get() = Session.hasHeadsUp(key)
+    override fun markRang() = Session.markRang(context, key)
+    override fun markHeadsUp() = Session.markHeadsUp(context, key)
+    override fun clear() = Session.rearm(context, key)
+}
+
+/**
+ * Polls BusPlanner for the monitored runs and keeps one notification per run. What to do at each
+ * check is decided by the run's [Watcher]; this applies it.
+ */
 class MonitorService : Service() {
     /** The saved run [key], from what Session already holds (not parsed again from preferences). */
     private fun runOf(key: String): Run? = Session.runs.value.firstOrNull { it.key == key }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val until = LinkedHashMap<String, LocalDateTime>()
-    /** The start of the period each watched run is in, to mark it ended when watching ends by itself. */
-    private val periodStart = HashMap<String, LocalDateTime>()
+    /**
+     * The watched runs, by key, each with its decisions for this period: made at start, gone at
+     * stop, so nothing is left over from an earlier period.
+     */
+    private val watchers = LinkedHashMap<String, Watcher>()
     private var wakeLock: PowerManager.WakeLock? = null
     private var loop: Job? = null
     private var foregroundKey: String? = null
-    /**
-     * What each watched run's checks have seen in this period: made at start, gone at stop, so
-     * nothing is left over from an earlier period.
-     */
-    private class PeriodState(
-        /** Learns where the bus parks at the school; null once learned (once per period). */
-        var learner: SchoolArrival?,
-    ) {
-        var inMainZone = false
-        var inHeadsUpZone = false
-        /** "Bus in the main zone before the heads-up" was logged. */
-        var blockedLogged = false
-    }
-    private val periods = HashMap<String, PeriodState>()
     /**
      * Runs whose notification is the main-zone alarm, with when it rang (elapsedRealtime). The
      * checks don't update it (that would stop the sound) for [RING_MS]; then it goes back to the
@@ -251,11 +244,6 @@ class MonitorService : Service() {
      * or by pulling the shade down (seen 2026-11-18).
      */
     private val ringing = HashMap<String, Long>()
-    /** Each watched run's end-of-monitoring rule (DESIGN.md §5.1), and the rule and zone it was made for. */
-    private val endWatch = HashMap<String, EndWatch>()
-    private val endWatchFor = HashMap<String, Pair<EndRule, String?>>()
-    /** Minutes a BusPlanner delay notice added to each watched run's period. */
-    private val delayMin = HashMap<String, Int>()
     /** Runs just started: their first check tells whether BusPlanner has a vehicle at all. */
     private val firstCheck = HashSet<String>()
 
@@ -268,7 +256,7 @@ class MonitorService : Service() {
         // ringing alarm is left alone (showStatus), as an update would stop its sound.
         scope.launch {
             Session.streetFound.collect { key ->
-                if (key !in until) return@collect
+                if (key !in watchers) return@collect
                 val run = runOf(key) ?: return@collect
                 Session.status.value[key]?.let { showStatus(run, it) }
             }
@@ -302,7 +290,7 @@ class MonitorService : Service() {
                 backToTracking(key, run)
             }
         }
-        if (until.isEmpty()) stopSelf()
+        if (watchers.isEmpty()) stopSelf()
         return START_NOT_STICKY
     }
 
@@ -314,7 +302,7 @@ class MonitorService : Service() {
     private fun backToTracking(key: String, run: Run?) {
         ringing.remove(key)
         val nm = getSystemService(NotificationManager::class.java)
-        if (key in until && run != null) {
+        if (key in watchers && run != null) {
             nm.notify(runNotificationId(key), notification(run, Session.status.value[key] ?: RunStatus(null, "", null)))
         } else {
             nm.cancel(runNotificationId(key))
@@ -354,31 +342,19 @@ class MonitorService : Service() {
         // the start took 40 to 60 s on 2026-11-30 and 2026-12-01 (0 s on 2026-11-27).
         acquireWakeLock()
         // A new period starts with a new login: the session left from earlier may be gone on the server.
-        if (until.isEmpty()) Session.renewLogin("monitoring period start")
+        if (watchers.isEmpty()) Session.renewLogin("monitoring period start")
         // Stops at the period's end, or later after a BusPlanner delay notice (checkNotices).
-        until[run.key] = period.end
-        periodStart[run.key] = period.start
+        val watcher = Watcher(run, Session.zones.value, Session.schools.value, period, SessionMarks(this, run.key))
+        watchers[run.key] = watcher
         Session.setWatchEnd(run.key, period.end)
         ringing.remove(run.key)
-        delayMin.remove(run.key)
-        setEndWatch(run)
-        // Where the bus parks is learned apart from the end rule: within the
-        // school's circle or 100 m, whichever is larger, for every watched run going there. A
-        // morning run learns where it parks on arrival, an afternoon run where it waits.
-        periods[run.key] = PeriodState(SchoolArrival(runSchools(run).map { it.copy(radius = maxOf(it.radius, AT_SCHOOL_M)) }, needAway = false))
         firstCheck += run.key
         Session.setPastStop(run.key, false)
-        val zs = Session.zones.value
-        AppLog.log(
-            "zones of ${run.key}: " + listOfNotNull(
-                headsUpZoneOf(run, zs)?.let { "${it.name} (heads-up${if (run.alarmAfterHeadsUp) ", alarm only after it" else ""})" },
-                mainZoneOf(run, zs)?.let { "${it.name} (main)" },
-            ).joinToString().ifEmpty { "none" }
-        )
+        watcher.started.forEach { AppLog.log(it) }
         val status = Session.status.value[run.key] ?: RunStatus(null, "Starting…", null)
         promote(run.key, notification(run, status))
-        Session.setActive(until.keys.toSet())
-        AppLog.log("monitoring ${run.key} started, until ${until[run.key]!!.toLocalTime().withNano(0)}")
+        Session.setActive(watchers.keys.toSet())
+        AppLog.log("monitoring ${run.key} started, until ${watcher.until.toLocalTime().withNano(0)}")
         if (loop?.isActive != true) loop = scope.launch { poll() }
         rescanIfDue(applicationContext)
     }
@@ -388,20 +364,15 @@ class MonitorService : Service() {
      * otherwise it ended by itself and the switch moves on to the run's next period.
      */
     private fun stop(key: String, reason: String, byUser: Boolean = false) {
-        if (until.remove(key) != null) {
+        val watcher = watchers.remove(key)
+        if (watcher != null) {
             AppLog.log("monitoring $key stopped: $reason")
-            val start = periodStart[key]
-            if (!byUser && start != null) Session.markEnded(this, key, start)
+            if (!byUser) Session.markEnded(this, key, watcher.periodStart)
         }
-        periodStart.remove(key)
-        endWatch.remove(key)
-        endWatchFor.remove(key)
-        periods.remove(key)
         Session.setPastStop(key, false)
-        delayMin.remove(key)
         Session.setWatchEnd(key, null)
         // The notice stays on the run's card for the rest of the day.
-        Session.setActive(until.keys.toSet())
+        Session.setActive(watchers.keys.toSet())
         // An alarm that just rang stays until answered, even once watching has ended (a dropoff run
         // can end at the next check after the bus entered the zone). An older one goes away in
         // silence: keeping it would make Android ring it again (seen 2026-11-18 at 7:55).
@@ -409,7 +380,7 @@ class MonitorService : Service() {
         val keepAlarm = rang != null && SystemClock.elapsedRealtime() - rang < RING_MS
         if (keepAlarm) AppLog.log("$key: alarm just rang, left until answered")
         if (foregroundKey == key) {
-            val next = until.keys.firstOrNull()
+            val next = watchers.keys.firstOrNull()
             val run = next?.let { runOf(it) }
             if (run != null) {
                 promote(run.key, notification(run, Session.status.value[run.key] ?: RunStatus(null, "", null)))
@@ -421,7 +392,7 @@ class MonitorService : Service() {
         if (!keepAlarm) getSystemService(NotificationManager::class.java).cancel(runNotificationId(key))
         // The heads-up is only about this trip: it goes away with it, whatever ended watching.
         getSystemService(NotificationManager::class.java).cancel(headsUpId(key))
-        if (until.isEmpty()) {
+        if (watchers.isEmpty()) {
             loop?.cancel()
             releaseWakeLock()
             stopSelf()
@@ -456,38 +427,26 @@ class MonitorService : Service() {
 
     private suspend fun pollRounds() {
         var manual = false
-        while (scope.isActive && until.isNotEmpty()) {
+        while (scope.isActive && watchers.isNotEmpty()) {
             Session.setNextCheck(null)
             val now = LocalDateTime.now()
-            for (key in until.keys.toList()) {
+            for (key in watchers.keys.toList()) {
                 val run = runOf(key)
                 if (run == null) {
                     stop(key, "run no longer on the account after a rescan, see Changes")
                     continue
                 }
-                // First, so a period lengthened on the run's page doesn't end at its old end.
-                followConfiguration(run)
-                if (now.isAfter(until.getValue(key))) {
-                    stop(key, "monitoring period ended")
-                    continue
-                }
+                applyEvents(run, watchers.getValue(key).beforeCheck(run, now))
+                if (key !in watchers) continue
                 val status = read(run, manual)
-                // A failed check keeps the previous reading for the screens: nothing new to decide
-                // on. Counted again, it made "parked at the school" out of a moving bus.
-                if (key in until && !status.kept) {
-                    checkHeadsUp(run, status)
-                    checkZones(run, status)
-                    learnParking(run, status)
-                    // Last: the only one that can stop watching.
-                    checkEnd(run, status)
-                }
-                if (key in until) {
+                watchers[key]?.let { applyEvents(run, it.check(run, Session.zones.value, status.reading, status.kept), status) }
+                if (key in watchers) {
                     showStatus(run, status)
                     if (firstCheck.remove(key)) warnIfNoVehicle(run, status)
                 }
             }
             checkNotices()
-            if (until.isEmpty()) break
+            if (watchers.isEmpty()) break
             // A tap on the map's Refresh during the round was for this round: drop it.
             while (Session.checkNowRequests.tryReceive().isSuccess) Unit
             Session.setNextCheck(SystemClock.elapsedRealtime() + POLL_MS)
@@ -496,153 +455,44 @@ class MonitorService : Service() {
         }
     }
 
-    /** The run's own school; every known school only for a run saved before 0.9, until the next scan. */
-    private fun runSchools(run: Run) =
-        Session.schools.value.filter { run.school.isEmpty() || it.name.equals(run.school, ignoreCase = true) }
-
     /**
-     * The run's end-of-monitoring rule, for the zone and schools it is about: the school's
-     * corrected position and circle first (DESIGN.md §5.3). A school with no known position
-     * never ends it: only the period's end and the Alarm switch do.
+     * Applies what the run's [Watcher] decided, in order: the Log line, then the sound, the
+     * notification or the end of watching. [status]: the check the events come from, for the
+     * notification's text.
      */
-    private fun setEndWatch(run: Run) {
-        val rule = run.endOfWatch
-        val zone = Session.zones.value.firstOrNull { it.id == run.endZoneId }
-        val schools = runSchools(run)
-        endWatch[run.key] = EndWatch(rule, zone, schools)
-        endWatchFor[run.key] = rule to run.endZoneId
-        AppLog.log(
-            "${run.key}: watching ends by itself: " + when (rule) {
-                EndRule.SCHOOL -> if (schools.any { it.known }) "${rule.label} (${schools.filter { it.known }.joinToString { "${it.name}, ${it.radius.toInt()} m" }})"
-                else "${rule.label}, but the school's position is unknown: only at the period's end"
-                EndRule.LEAVES_ZONE, EndRule.ENTERS_ZONE -> if (zone != null) "${rule.label} (${zone.name})" else "${rule.label}, but there is no zone: only at the period's end"
-                EndRule.PERIOD_END -> rule.label
-            }
-        )
-    }
-
-    /**
-     * A change made on the run's page while it is watched applies at once: the period's minutes
-     * (its end, plus any BusPlanner delay) and the end-of-monitoring rule.
-     */
-    private fun followConfiguration(run: Run) {
-        val start = periodStart[run.key] ?: return
-        val period = run.periodOn(start.toLocalDate()) ?: return
-        val end = period.end.plusMinutes((delayMin[run.key] ?: 0).toLong())
-        if (until[run.key] != end) {
-            AppLog.log("${run.key}: period changed, watching until ${end.toLocalTime()} instead of ${until[run.key]?.toLocalTime()}")
-            until[run.key] = end
-            periodStart[run.key] = period.start
-            Session.setWatchEnd(run.key, end)
-        }
-        if (endWatchFor[run.key] != (run.endOfWatch to run.endZoneId)) setEndWatch(run)
-    }
-
-    /**
-     * Rings when the bus enters the run's main zone, once per monitoring period: a restart doesn't
-     * ring again, unless the Alarm switch was turned off and on. What ends watching is the run's
-     * end-of-monitoring rule (checkEnd). The alarm rings until answered, for [RING_MS] at most, or
-     * until the bus leaves the zone.
-     */
-    private fun checkZones(run: Run, status: RunStatus) {
-        val r = status.reading ?: return
-        val lat = r.busLat ?: return
-        val lon = r.busLon ?: return
-        val main = mainZoneOf(run, Session.zones.value) ?: return
-        val inside = main.contains(lat, lon)
-        val state = periods[run.key] ?: return
-        val wasInside = state.inMainZone
-        // Alarm only after the heads-up: before it, the bus inside the main zone
-        // only crosses it. It isn't counted as inside, so the first check inside after the
-        // heads-up sounded rings.
-        if (inside && !wasInside && !alarmArmed(run, Session.zones.value, Session.hasHeadsUp(run.key))) {
-            if (!state.blockedLogged) {
-                state.blockedLogged = true
-                AppLog.log("${run.key}: bus in main zone ${main.name} before the heads-up zone, no alarm")
-            }
-            return
-        }
-        if (inside && !wasInside) {
-            state.inMainZone = true
-            if (Session.hasRung(run.key)) {
-                AppLog.log("${run.key}: bus in main zone ${main.name}, already rang this period (Alarm switch off and on to ring again)")
-                return
-            }
-            Session.markRang(this, run.key)
-            AppLog.log("${run.key}: bus entered main zone ${main.name}, ringing")
-            // The alarm takes over from the heads-up: it goes away.
-            getSystemService(NotificationManager::class.java).cancel(headsUpId(run.key))
-            val bus = r.runLabel?.substringBefore(' ') ?: run.bus
-            // In place of the tracking notification: one notification per run, not two.
-            ringing[run.key] = SystemClock.elapsedRealtime()
-            getSystemService(NotificationManager::class.java)
-                .notify(runNotificationId(run.key), zoneAlert(this, run.key, "$bus entered ${main.name}", status.line))
-        } else if (!inside && wasInside) {
-            state.inMainZone = false
-            AppLog.log("${run.key}: bus left main zone ${main.name}")
-            // Past the stop: the status line drops the distance to it from the next check.
-            Session.setPastStop(run.key, true)
-            // The alarm was about the bus being in the zone: it goes away with it.
-            if (run.key in ringing) {
-                AppLog.log("${run.key}: alarm removed, the bus left the zone")
-                backToTracking(run.key, run)
+    private fun applyEvents(run: Run, events: List<WatchEvent>, status: RunStatus? = null) {
+        val nm = getSystemService(NotificationManager::class.java)
+        val bus = status?.reading?.runLabel?.substringBefore(' ') ?: run.bus
+        for (event in events) {
+            event.line(run.key)?.let { AppLog.log(it) }
+            when (event) {
+                is WatchEvent.PeriodChanged -> Session.setWatchEnd(run.key, event.end)
+                is WatchEvent.Delayed -> Session.setWatchEnd(run.key, event.end)
+                // Being in the zone is the whole news: no street, which isn't known yet anyway.
+                is WatchEvent.HeadsUp -> nm.notify(headsUpId(run.key), headsUpAlert(this, run.key, "$bus entered ${event.zone.name}"))
+                // The alarm rings until answered, for [RING_MS] at most, or until the bus leaves the zone.
+                is WatchEvent.Ring -> {
+                    // The alarm takes over from the heads-up: it goes away.
+                    nm.cancel(headsUpId(run.key))
+                    // In place of the tracking notification: one notification per run, not two.
+                    ringing[run.key] = SystemClock.elapsedRealtime()
+                    nm.notify(runNotificationId(run.key), zoneAlert(this, run.key, "$bus entered ${event.zone.name}", status?.line.orEmpty()))
+                }
+                is WatchEvent.LeftMainZone -> {
+                    // Past the stop: the status line drops the distance to it from the next check.
+                    Session.setPastStop(run.key, true)
+                    // The alarm was about the bus being in the zone: it goes away with it.
+                    if (run.key in ringing) {
+                        AppLog.log("${run.key}: alarm removed, the bus left the zone")
+                        backToTracking(run.key, run)
+                    }
+                }
+                is WatchEvent.Parked -> Session.markParked(this, event.school.name, event.spot, pm = run.isPm)
+                is WatchEvent.End -> stop(run.key, event.reason)
+                is WatchEvent.PeriodOver -> stop(run.key, "monitoring period ended")
+                is WatchEvent.HeadsUpAlreadySounded, is WatchEvent.BlockedBeforeHeadsUp, is WatchEvent.AlreadyRang -> Unit
             }
         }
-    }
-
-    /**
-     * The heads-up zone (DESIGN.md §6.1): when the bus enters it, a notification that sounds once,
-     * beside the run's own; at most once per period (the Alarm switch off and on lets it sound
-     * again). It never stops or replaces the alarm.
-     */
-    private fun checkHeadsUp(run: Run, status: RunStatus) {
-        val r = status.reading ?: return
-        val lat = r.busLat ?: return
-        val lon = r.busLon ?: return
-        val zone = headsUpZoneOf(run, Session.zones.value) ?: return
-        val inside = zone.contains(lat, lon)
-        val state = periods[run.key] ?: return
-        val wasInside = state.inHeadsUpZone
-        state.inHeadsUpZone = inside
-        if (!inside || wasInside) return
-        if (Session.hasHeadsUp(run.key)) {
-            AppLog.log("${run.key}: bus in heads-up zone ${zone.name}, already sounded this period")
-            return
-        }
-        Session.markHeadsUp(this, run.key)
-        AppLog.log("${run.key}: bus entered heads-up zone ${zone.name}, sounding once")
-        val bus = r.runLabel?.substringBefore(' ') ?: run.bus
-        // Being in the zone is the whole news: no street, which isn't known yet anyway.
-        getSystemService(NotificationManager::class.java)
-            .notify(headsUpId(run.key), headsUpAlert(this, run.key, "$bus entered ${zone.name}"))
-    }
-
-    /**
-     * Ends watching when the run's end-of-monitoring rule says so (DESIGN.md §5.1): e.g. the bus
-     * parked at the school (three readings in a row at one spot inside its circle, after it was
-     * seen away from it), or the bus leaving the main zone (children dropped off).
-     */
-    private fun checkEnd(run: Run, status: RunStatus) {
-        val r = status.reading ?: return
-        val lat = r.busLat ?: return
-        val lon = r.busLon ?: return
-        val watch = endWatch[run.key] ?: return
-        val reason = watch.add(lat, lon) ?: return
-        stop(run.key, reason)
-    }
-
-    /** Where the bus parked at the school, for the School page's blue dot; it never ends watching. */
-    private fun learnParking(run: Run, status: RunStatus) {
-        val r = status.reading ?: return
-        val lat = r.busLat ?: return
-        val lon = r.busLon ?: return
-        val state = periods[run.key] ?: return
-        val l = state.learner ?: return
-        if (!l.add(lat, lon)) return
-        val school = l.parkedAt
-        val spot = l.parkedSpot
-        if (school != null && spot != null) Session.markParked(this, school.name, spot, pm = run.isPm)
-        state.learner = null
     }
 
     /** The ids of the last answer from the alerts page, to log it only when it changes. */
@@ -653,7 +503,7 @@ class MonitorService : Service() {
      * monitored bus rings once. A failure is only logged; monitoring goes on.
      */
     private suspend fun checkNotices() {
-        val runs = until.keys.mapNotNull { runOf(it) }
+        val runs = watchers.keys.mapNotNull { runOf(it) }
         if (runs.isEmpty()) return
         val portal = Store(this).portal ?: return
         val all = try {
@@ -697,20 +547,11 @@ class MonitorService : Service() {
         store.seenNotices = seen.intersect(ids) + runs.flatMap { alertsFor(all, it.bus) }.map { it.id }
     }
 
-    /**
-     * A "Delayed N minutes" notice moves the end of watching to the period's planned end + N
-     * (DESIGN.md §7.3). The newest notice decides, so 15 then 30 gives +30.
-     */
+    /** A "Delayed N minutes" notice moves the end of watching (DESIGN.md §7.3). */
     private fun applyDelay(run: Run, alert: BusAlert) {
         val minutes = delayMinutes(alert.action) ?: return
-        val start = periodStart[run.key] ?: return
-        val planned = run.periodOn(start.toLocalDate())?.end ?: return
-        val end = planned.plusMinutes(minutes.toLong())
-        if (run.key !in until || until[run.key] == end) return
-        delayMin[run.key] = minutes
-        until[run.key] = end
-        Session.setWatchEnd(run.key, end)
-        AppLog.log("${run.key}: BusPlanner says delayed $minutes minutes, watching until ${end.toLocalTime()} instead of ${planned.toLocalTime()}")
+        val event = watchers[run.key]?.delay(run, minutes) ?: return
+        applyEvents(run, listOf(event))
     }
 
     /** One notification when monitoring starts while BusPlanner has no vehicle for the run. */
@@ -737,7 +578,7 @@ class MonitorService : Service() {
         Session.poll(this, run, refreshButton)
     } catch (_: LoginFailed) {
         // A refused password must not be retried every 30 s.
-        for (key in until.keys.toList()) stop(key, "login refused")
+        for (key in watchers.keys.toList()) stop(key, "login refused")
         RunStatus(null, "Login failed. Log out and log in again.", null)
     }
 
@@ -761,13 +602,13 @@ class MonitorService : Service() {
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
-        for (key in until.keys.toList()) stop(key, "Android's foreground time limit reached")
+        for (key in watchers.keys.toList()) stop(key, "Android's foreground time limit reached")
     }
 
     override fun onDestroy() {
         scope.cancel()
         releaseWakeLock()
-        until.clear()
+        watchers.clear()
         Session.setActive(emptySet())
         super.onDestroy()
     }
