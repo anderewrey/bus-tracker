@@ -84,9 +84,9 @@ jobs:
             next=$(sh scripts/next-version.sh)
             printf '%s\n\n' "To make this build version $next: Run workflow with empty fields while it is the latest pre-release, or with build build-$code." >> out/notes.txt
           fi
-          git log -1 --format=%B >> out/notes.txt
+          git log -1 --format=%B | sed '/^Co-Authored-By:/d' >> out/notes.txt
 
-      # Each APK on its own, not zipped, so it downloads as the .apk itself (user, 2026-11-23).
+      # Each APK on its own, not zipped, so it downloads as the .apk itself.
       - uses: actions/upload-artifact@v7
         with:
           path: out/bus-tracker.apk
@@ -129,8 +129,9 @@ jobs:
 
   # "Run workflow": the version tag goes on the pre-release's commit, that commit is built again
   # so the app is named after the version (e.g. "0.22"), its APKs replace the pre-release's,
-  # and the release takes the version's name and becomes the latest one. The code is the one
-  # tested; only the name and the versionCode change, so the phone takes it as an update.
+  # and the release takes the version's name, its text from CHANGELOG.md, and becomes the latest one.
+  # The code is the one tested; only the name and the versionCode change, so the phone takes it as
+  # an update.
   promote:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -168,6 +169,9 @@ jobs:
           if git rev-parse -q --verify "refs/tags/$VERSION" > /dev/null; then
             echo "::error::Tag $VERSION already exists"; exit 1
           fi
+          # What the release will say, from that commit's changelog: nothing written, no version.
+          git show "$sha:CHANGELOG.md" | sh scripts/release-notes.sh "$VERSION" > "$RUNNER_TEMP/notes.md" \
+            || { echo "::error::Write a \"## $VERSION\" section in CHANGELOG.md first (docs/RELEASING.md, Release notes)"; exit 1; }
           name=$(gh release view "$BUILD" -R "$GITHUB_REPOSITORY" --json name --jq .name)
           # The tag is made here and pushed only once the build has worked.
           git config user.name "github-actions[bot]"
@@ -202,8 +206,8 @@ jobs:
           read code shown < out/version.txt
           git push origin "refs/tags/$VERSION"
           gh release upload "$BUILD" out/bus-tracker.apk out/bus-tracker-emulator.apk -R "$GITHUB_REPOSITORY" --clobber
-          { echo "Version $VERSION: build $NAME ($BUILD), built again under the version's name (versionCode $code)."; echo
-            gh release view "$BUILD" -R "$GITHUB_REPOSITORY" --json body --jq .body | sed '/^To make this build version /,+1d'; } > notes.txt
+          { cat "$RUNNER_TEMP/notes.md"; echo
+            echo "<sub>Build $NAME ($BUILD), versionCode $code</sub>"; } > notes.txt
           gh release edit "$BUILD" -R "$GITHUB_REPOSITORY" --title "$VERSION" --notes-file notes.txt \
             --prerelease=false --latest
           echo "$BUILD ($NAME) is now version $VERSION; the app shows $shown"

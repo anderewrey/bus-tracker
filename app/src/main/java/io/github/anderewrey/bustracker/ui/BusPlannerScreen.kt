@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /**
- * Everything that comes from BusPlanner (DESIGN.md §5.2.1, user 2026-11-21): the account, Reload
+ * Everything that comes from BusPlanner (DESIGN.md §5.2.1): the account, Reload
  * from BusPlanner with its last result, and the schedule changes waiting. How the phone reacts
  * stays in Settings; today's notices show on each run's card.
  */

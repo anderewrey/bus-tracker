@@ -362,7 +362,7 @@ class MonitorService : Service() {
         ringing.remove(run.key)
         delayMin.remove(run.key)
         setEndWatch(run)
-        // Where the bus parks is learned apart from the end rule (user, 2026-11-23): within the
+        // Where the bus parks is learned apart from the end rule: within the
         // school's circle or 100 m, whichever is larger, for every watched run going there. A
         // morning run learns where it parks on arrival, an afternoon run where it waits.
         periods[run.key] = PeriodState(SchoolArrival(runSchools(run).map { it.copy(radius = maxOf(it.radius, AT_SCHOOL_M)) }, needAway = false))
@@ -400,7 +400,7 @@ class MonitorService : Service() {
         Session.setPastStop(key, false)
         delayMin.remove(key)
         Session.setWatchEnd(key, null)
-        // The notice stays on the run's card for the rest of the day (user, 2026-11-21).
+        // The notice stays on the run's card for the rest of the day.
         Session.setActive(until.keys.toSet())
         // An alarm that just rang stays until answered, even once watching has ended (a dropoff run
         // can end at the next check after the bus entered the zone). An older one goes away in
@@ -552,7 +552,7 @@ class MonitorService : Service() {
         val inside = main.contains(lat, lon)
         val state = periods[run.key] ?: return
         val wasInside = state.inMainZone
-        // Alarm only after the heads-up (user, 2026-11-22): before it, the bus inside the main zone
+        // Alarm only after the heads-up: before it, the bus inside the main zone
         // only crosses it. It isn't counted as inside, so the first check inside after the
         // heads-up sounded rings.
         if (inside && !wasInside && !alarmArmed(run, Session.zones.value, Session.hasHeadsUp(run.key))) {
@@ -570,7 +570,7 @@ class MonitorService : Service() {
             }
             Session.markRang(this, run.key)
             AppLog.log("${run.key}: bus entered main zone ${main.name}, ringing")
-            // The alarm takes over from the heads-up: it goes away (user, 2026-11-23: it stayed in the list).
+            // The alarm takes over from the heads-up: it goes away.
             getSystemService(NotificationManager::class.java).cancel(headsUpId(run.key))
             val bus = r.runLabel?.substringBefore(' ') ?: run.bus
             // In place of the tracking notification: one notification per run, not two.
@@ -582,7 +582,7 @@ class MonitorService : Service() {
             AppLog.log("${run.key}: bus left main zone ${main.name}")
             // Past the stop: the status line drops the distance to it from the next check.
             Session.setPastStop(run.key, true)
-            // The alarm was about the bus being in the zone: it goes away with it (user, 2026-11-18).
+            // The alarm was about the bus being in the zone: it goes away with it.
             if (run.key in ringing) {
                 AppLog.log("${run.key}: alarm removed, the bus left the zone")
                 backToTracking(run.key, run)
@@ -612,7 +612,7 @@ class MonitorService : Service() {
         Session.markHeadsUp(this, run.key)
         AppLog.log("${run.key}: bus entered heads-up zone ${zone.name}, sounding once")
         val bus = r.runLabel?.substringBefore(' ') ?: run.bus
-        // Being in the zone is the whole news: no street, which isn't known yet anyway (user, 2026-11-27).
+        // Being in the zone is the whole news: no street, which isn't known yet anyway.
         getSystemService(NotificationManager::class.java)
             .notify(headsUpId(run.key), headsUpAlert(this, run.key, "$bus entered ${zone.name}"))
     }
@@ -720,7 +720,7 @@ class MonitorService : Service() {
         val message = r.bulletin ?: return
         if (r.busLat != null) return
         AppLog.log("${run.key}: no vehicle at monitoring start, warning posted")
-        // A tap opens the app on the run list, where the run's card says "No vehicle" (user, 2026-11-21).
+        // A tap opens the app on the run list, where the run's card says "No vehicle".
         val open = openAppIntent(this, run.key.hashCode() + 2)
         val n = Notification.Builder(this, BUS_ALERT_CHANNEL)
             .setSmallIcon(R.drawable.ic_bus)
@@ -744,7 +744,7 @@ class MonitorService : Service() {
     private fun notification(run: Run, status: RunStatus): Notification {
         val open = openAppIntent(this, run.key.hashCode()) { putExtra(EXTRA_RUN, run.key) }
         val stopWatching = serviceIntent(this, ACTION_STOP_WATCHING, run.key, runNotificationId(run.key))
-        // Cleared by the user (Android 14+ lets them): it comes back, watching goes on (user, 2026-11-14).
+        // Cleared by the user (Android 14+ lets them): it comes back, watching goes on.
         val dismissed = serviceIntent(this, ACTION_DISMISSED, run.key, runNotificationId(run.key))
         return Notification.Builder(this, WATCHING_CHANNEL)
             .setSmallIcon(R.drawable.ic_bus)

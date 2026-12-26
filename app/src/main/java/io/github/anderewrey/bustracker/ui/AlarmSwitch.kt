@@ -90,7 +90,7 @@ fun rememberAlarmState(run: Run): AlarmState {
 /**
  * The run card's Alarm row: the bell switch on the right and, only while it says something the
  * card needs, a short status on the left ("Watching until 8:03", "Rang 7:31 · …", "No days
- * set"). The period's times are on the run's page, not on the card (user, 2026-11-06).
+ * set"). The period's times are on the run's page, not on the card.
  */
 @Composable
 fun AlarmRow(run: Run, modifier: Modifier = Modifier) {
@@ -108,7 +108,7 @@ fun AlarmRow(run: Run, modifier: Modifier = Modifier) {
 
 /**
  * The watching status the card shows beside its switch ("Watching until 8:08", "Rang 7:31 · …"),
- * for the map's header: only while the run is watched (user, 2026-11-21), else null.
+ * for the map's header: only while the run is watched, else null.
  */
 @Composable
 fun watchingStatus(run: Run): String? {
@@ -118,9 +118,9 @@ fun watchingStatus(run: Run): String? {
 }
 
 /**
- * Small times and statuses on one line, "GPS 7:16:37 AM · checked 7:16:48 AM · Watching until 8:03 AM"
- * (user, 2026-11-30). A narrow screen wraps only between pieces, and a piece that starts a line has no
- * "·" before it: none ends a line either (user, 2026-12-01). A piece that is itself several ("Rang
+ * Small times and statuses on one line, "GPS 7:16:37 AM · checked 7:16:48 AM · Watching until 8:03 AM".
+ * A narrow screen wraps only between pieces, and a piece that starts a line has no
+ * "·" before it: none ends a line either. A piece that is itself several ("Rang
  * 7:30 AM · watching until 8:03 AM") is split too: whole, it was wider than the map's header and
  * Android cut it inside "AM" (seen 2026-12-01).
  */

@@ -80,6 +80,7 @@ tested one to an official version: see [docs/RELEASING.md](docs/RELEASING.md).
   uses them.
 - [docs/RELEASING.md](docs/RELEASING.md): versions, signing, GitHub Actions and releases.
 - [docs/ux/](docs/ux/README.md): sketches of the screens and flows.
+- [CHANGELOG.md](CHANGELOG.md): what changed in each version.
 - [ROADMAP.md](ROADMAP.md): what comes next.
 
 The examples in the code and docs use real street names (This Street, That Street and The Other

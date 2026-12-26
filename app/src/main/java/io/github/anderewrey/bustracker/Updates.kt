@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /**
- * A newer official version on GitHub, shown on the run list (user, 2026-11-22: no Play Store, so
+ * A newer official version on GitHub, shown on the run list (no Play Store, so
  * nothing else tells a parent). Asked once a day, when the app comes to the screen; only the
  * official app asks, test builds don't (DESIGN.md §8, Updates; docs/RELEASING.md, Updates).
  */

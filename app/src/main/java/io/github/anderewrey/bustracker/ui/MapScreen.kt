@@ -130,7 +130,7 @@ fun MapScreen(run: Run, onSetup: () -> Unit, onBack: () -> Unit) {
     val zoneCorners = remember(run) { runZones.flatMap { z -> z.corners.map { (lat, lon) -> LatLng(lat, lon) } } }
     val scope = rememberCoroutineScope()
     // BusPlanner's "no vehicle" message pops up at the top of the map only as the answer to a
-    // tap on ↻ (user, 2026-11-06); the header just says "No vehicle". A snackbar rather than a
+    // tap on ↻; the header just says "No vehicle". A snackbar rather than a
     // toast: Android 12+ cuts toasts to two lines. Goes away by itself after 8 s.
     val snackbar = remember { SnackbarHostState() }
     var askedAt by remember { mutableStateOf<LocalTime?>(null) }
@@ -219,7 +219,7 @@ fun MapScreen(run: Run, onSetup: () -> Unit, onBack: () -> Unit) {
             TextButton(onClick = onBack) { Text("Back") }
             Column(Modifier.weight(1f).padding(bottom = 8.dp)) {
                 // Only the title and the status line sit beside the buttons; the lines under them
-                // use the whole width, below the buttons too (user, 2026-12-01).
+                // use the whole width, below the buttons too.
                 Row {
                     Column(Modifier.weight(1f).padding(top = 8.dp)) {
                         RunTitle(run, latest?.reading?.runLabel ?: run.key, MaterialTheme.typography.titleMedium)
@@ -245,14 +245,14 @@ fun MapScreen(run: Run, onSetup: () -> Unit, onBack: () -> Unit) {
                         }
                     }
                 }
-                // The GPS time, the last check and the watching status share one line (user, 2026-11-30).
+                // The GPS time, the last check and the watching status share one line.
                 DetailLine(
                     current?.reading?.reported?.let { "GPS $it" },
                     current?.checkedAt?.let { "checked ${clockSeconds(it)}" },
                     watchingStatus(run),
                 )
                 if (current == null && latest != null) Text(NOT_WATCHING, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                // The run's page, which the run list's card opened before it opened this map (user, 2026-11-27).
+                // The run's page, which the run list's card opened before it opened this map.
                 Text(
                     "Run setup ›", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.clickable(onClick = onSetup).padding(vertical = 4.dp),

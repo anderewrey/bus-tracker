@@ -33,7 +33,7 @@ internal fun Section(title: String) {
     Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
 }
 
-/** An entry that opens another page: the whole row is tappable and ends with "›" (user, 2026-11-27). */
+/** An entry that opens another page: the whole row is tappable and ends with "›". */
 @Composable
 internal fun NavRow(title: String, details: String? = null, onClick: () -> Unit) {
     Row(

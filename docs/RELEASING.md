@@ -95,17 +95,31 @@ tested; the new versionCode makes the phone take it as an update. Next builds ar
 - Two fields, both optional: the build (`build-N`; empty: the latest pre-release) and the version
   (`0.23`; empty: the minor version after the last version tag, from `scripts/next-version.sh`).
 - It builds that commit again with the version tag on it, then pushes the annotated tag, replaces
-  the release's APKs, renames it to the version, adds "Version 0.23: build …" at the top of its
-  notes, and makes it a full release, the latest one. About 3 minutes.
-- It refuses a build that isn't a pre-release, or a version tag that already exists. When the
-  build fails, nothing is pushed or changed.
+  the release's APKs, renames it to the version, replaces its notes with the version's section of
+  the changelog (below), and makes it a full release, the latest one. About 3 minutes.
+- It refuses a build that isn't a pre-release, a version tag that already exists, or a version
+  with nothing in the changelog. When it refuses or the build fails, nothing is pushed or changed.
 - The fields' labels are fixed text in `ci.yml` (GitHub can't compute them), so each
   pre-release's notes start with what Run workflow would make of it ("To make this build version
   0.23: Run workflow with empty fields while it is the latest pre-release, or with build
-  build-N."), a line dropped at the promotion. The run's summary page shows what it did
+  build-N."). The run's summary page shows what it did
   (pre-release, name in the app, versionCode, release).
 - The release keeps its `build-N` tag, which no longer matches the new APK's versionCode.
 - The workflow pushes the tag itself, so no tag push is needed from a computer.
+
+## Release notes
+
+[CHANGELOG.md](../CHANGELOG.md) holds one section per version, the newest first. A version's
+section is the text of its GitHub release, so it says what changed in the app,
+not how it was done.
+
+- The commit that makes a visible change also adds its line under the **next** version's heading
+  (`## 0.24`), which the first such commit creates. Use the headings **New**, **Improved** and
+  **Fixed**, only those needed.
+- Run workflow takes the section from the commit it promotes (`scripts/release-notes.sh`), so a
+  correction to the text needs a new build, or an edit of the release on GitHub.
+- One paragraph or list item is one line in the file: GitHub keeps line breaks in release notes.
+- The build and its versionCode go under the text, in small print.
 
 ## Updates
 

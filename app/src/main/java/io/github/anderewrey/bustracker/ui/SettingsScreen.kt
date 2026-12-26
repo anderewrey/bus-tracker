@@ -111,8 +111,7 @@ fun SettingsScreen(onBack: () -> Unit, onDebug: () -> Unit, onImported: () -> Un
             style = MaterialTheme.typography.bodySmall,
         )
 
-        // Moved here from the run list's header (user, 2026-11-21): a tool, not a main view.
-        // Schools, runs and zones moved to the run list's header (user, 2026-11-27).
+        // A tool, not a main view. Schools, runs and zones open from the run list's header.
         Section("Troubleshooting")
         NavRow("Debug", "The log, test alarm and test geocoder.", onDebug)
 

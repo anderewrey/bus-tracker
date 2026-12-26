@@ -61,7 +61,7 @@ data class Run(
     /** The zone of [EndRule.LEAVES_ZONE] or [EndRule.ENTERS_ZONE]; null: the run's main zone. */
     val endZone: String? = null,
     /**
-     * The run's heads-up zone (DESIGN.md §6.1, user 2026-11-22): a sound once when the bus enters
+     * The run's heads-up zone (DESIGN.md §6.1): a sound once when the bus enters
      * it; null: none. Kept across rescans like the main zone.
      */
     val headsUpZone: String? = null,

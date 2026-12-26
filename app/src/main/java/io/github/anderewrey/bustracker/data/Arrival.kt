@@ -34,7 +34,7 @@ class SchoolArrival(private val schools: List<SchoolSpot>, private val needAway:
             spots.clear()
             return false
         }
-        // Learning a parking spot doesn't need it (user, 2026-11-23): a bus waiting at the school
+        // Learning a parking spot doesn't need it: a bus waiting at the school
         // before an afternoon run is parked too. Ending watching does.
         if (needAway && !seenAway) return false
         if (spots.isNotEmpty() && distanceM(lat, lon, spots.first().first, spots.first().second) > SAME_SPOT_M) spots.clear()

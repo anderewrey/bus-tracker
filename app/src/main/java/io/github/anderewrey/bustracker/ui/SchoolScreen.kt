@@ -260,7 +260,7 @@ fun SchoolScreen(name: String, onBack: () -> Unit) {
                     }) { Text(option) }
                 }
             }
-            // Where the pin on screen comes from (user, 2026-11-23), and whether it is saved yet.
+            // Where the pin on screen comes from, and whether it is saved yet.
             val shown = pin.value
             val saved = spot?.takeIf { it.known }
             val unsaved = shown != null && (saved == null ||
@@ -283,13 +283,13 @@ fun SchoolScreen(name: String, onBack: () -> Unit) {
                 onValueChange = { radius = (it / 5f).roundToInt() * 5f },
                 valueRange = MIN_SCHOOL_RADIUS_M.toFloat()..MAX_SCHOOL_RADIUS_M.toFloat(),
             )
-            // Each dot on the map has the button that uses it, with the same mark (user, 2026-11-23;
-            // Artboard 1.7): no legend needed. A button about the pin's own place says "here" and rests.
+            // Each dot on the map has the button that uses it, with the same mark
+            // (Artboard 1.7): no legend needed. A button about the pin's own place says "here" and rests.
             val p = pin.value
             val busPlannerM = if (p != null && busPlanner != null) distanceM(p.latitude, p.longitude, busPlanner.lat, busPlanner.lon) else null
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                // One button: a circle suggested from where the bus was seen parked (user, 2026-11-23;
-                // Artboard 1.7): centred between the morning and afternoon spots, or on the one known.
+                // One button: a circle suggested from where the bus was seen parked
+                // (Artboard 1.7): centred between the morning and afternoon spots, or on the one known.
                 val suggestedR = suggestion?.third?.roundToInt()
                 val suggestedHere = suggestion != null && p != null &&
                     distanceM(p.latitude, p.longitude, suggestion.first, suggestion.second) < HERE_M && radius.roundToInt() == suggestedR
@@ -310,7 +310,7 @@ fun SchoolScreen(name: String, onBack: () -> Unit) {
                 }
                 // Back to BusPlanner's point also brings the default circle back, so it stays
                 // useful at the point itself while another circle is set. Like the blue button, it
-                // only moves the pin: nothing is kept until Save (user, 2026-11-23: it used to save at once).
+                // only moves the pin: nothing is kept until Save.
                 val busPlannerHere = busPlannerM != null && busPlannerM < HERE_M
                 val defaultCircle = radius.roundToInt() == AT_SCHOOL_M.toInt()
                 DotButton(

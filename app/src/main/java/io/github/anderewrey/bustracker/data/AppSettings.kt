@@ -27,7 +27,7 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("quietOverride", false)
         set(value) = prefs.edit().putBoolean("quietOverride", value).apply()
 
-    /** The status line starts with the bus's distance to the stop, "1.1 km · This Street" (user, 2026-11-30). */
+    /** The status line starts with the bus's distance to the stop, "1.1 km · This Street". */
     var showDistance: Boolean
         get() = prefs.getBoolean("showDistance", true)
         set(value) = prefs.edit().putBoolean("showDistance", value).apply()

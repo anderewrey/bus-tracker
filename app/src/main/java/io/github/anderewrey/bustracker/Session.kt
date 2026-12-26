@@ -214,7 +214,7 @@ object Session {
         _watchEnd.value = if (end == null) _watchEnd.value - key else _watchEnd.value + (key to end)
     }
 
-    /** The day the notices are about: they stay on the run's card all that day (user, 2026-11-21). */
+    /** The day the notices are about: they stay on the run's card all that day. */
     private var noticesDay: LocalDate? = null
 
     fun setNotice(key: String, alert: BusAlert?) {
@@ -438,7 +438,7 @@ object Session {
         fresh.forEach { AppLog.log(it.logLine()) }
         AppLog.log(if (past.isEmpty()) "scan: first scan, nothing to compare" else "scan: ${fresh.size} change(s) since the last scan")
         runs.forEach { r -> AppLog.log("${r.key} main zone: ${_zones.value.firstOrNull { it.id == r.mainZone }?.name ?: "none"}") }
-        // Each list of the portal by its place only: no names in the log (user, 2026-11-22).
+        // Each list of the portal by its place only: no names in the log.
         for ((i, rows) in result.values.withIndex()) {
             AppLog.log("scan list ${i + 1}: ${rows.size} stops")
             for (r in rows) {
@@ -541,7 +541,7 @@ object Session {
 
     /**
      * Runs whose bus left the main zone in this watching period: it is past the stop, so the
-     * status line no longer gives the distance to it (user, 2026-11-30). Set by the monitor, cleared
+     * status line no longer gives the distance to it. Set by the monitor, cleared
      * when a period starts or stops.
      */
     private val pastStop: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
@@ -603,7 +603,7 @@ object Session {
         AppLog.log("$key heads-up zone: ${_zones.value.firstOrNull { it.id == zoneId }?.name ?: "none"}")
     }
 
-    /** The main zone's alarm only after the heads-up zone sounded (user, 2026-11-22). */
+    /** The main zone's alarm only after the heads-up zone sounded. */
     fun setAlarmAfterHeadsUp(context: Context, key: String, on: Boolean) {
         updateRun(context, key) { it.copy(alarmAfterHeadsUp = on) }
         AppLog.log("$key: alarm only after the heads-up ${if (on) "on" else "off"}")
@@ -691,8 +691,8 @@ object Session {
     }
 
     /**
-     * A change to Automatic start or to the days applies at once to today's periods (DESIGN.md §5,
-     * user 2026-11-21: nothing keeps an old state). A run being watched whose bell is now off, or
+     * A change to Automatic start or to the days applies at once to today's periods (DESIGN.md §5:
+     * nothing keeps an old state). A run being watched whose bell is now off, or
      * whose days no longer hold today, stops; one now due starts ([catchUp]). A period the user
      * forced on or skipped keeps that choice.
      */
@@ -893,7 +893,7 @@ object Session {
     }
 
     private fun logPoll(run: Run, r: Reading, how: String) {
-        // The place as the screen shows it, so each line says what the user saw (user, 2026-11-21).
+        // The place as the screen shows it, so each line says what the user saw.
         val place = placeNow(run, r)?.let { " ($it)" } ?: ""
         AppLog.log(
             "poll ${run.key}$how: bus ${r.busLat?.let { lat -> r.busLon?.let { positionKey(lat, it) } } ?: "none"}$place, " +
@@ -909,12 +909,12 @@ object Session {
         val sLat = run.lat ?: r.stopLat
         val sLon = run.lon ?: r.stopLon
         // The distance can be turned off in Settings › Display, and is gone once the bus left the
-        // main zone: it is past the stop (user, 2026-11-30).
+        // main zone: it is past the stop.
         if (sLat != null && sLon != null && run.key !in pastStop && AppSettings(context).showDistance) parts += formatDistance(distanceM(r.busLat, r.busLon, sLat, sLon))
         val school = schoolAt(r.busLat, r.busLon)
         // Never waits for the geocoder: what is known for this position, or "finding street…".
         placeText(school?.name, if (school == null) street(context, run.key, r.busLat, r.busLon) else null)?.let { parts += it }
-        // The GPS time has its own line on the screens, and none in the notifications (user, 2026-11-27).
+        // The GPS time has its own line on the screens, and none in the notifications.
         // Old data is shown as such (in red on the screens), never as a live position.
         when {
             r.updated == null -> parts += "not live"

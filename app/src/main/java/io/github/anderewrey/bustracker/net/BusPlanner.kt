@@ -39,7 +39,7 @@ internal const val UA ="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/53
 class SessionExpired(message: String) : Exception(message)
 class LoginFailed(message: String) : Exception(message)
 
-/** One entry of the portal's student list, by its id only: the app never reads names (user, 2026-11-22). */
+/** One entry of the portal's student list, by its id only: the app never reads names. */
 data class Student(val guid: String)
 
 /** One row of ChildTransportInfo, e.g. AM Pickup 7:33 AM at 12 THIS ST on B101. */

@@ -88,7 +88,7 @@ class Store(context: Context) {
 
     /**
      * Runs and changes saved before 2026-11-22 carry the names from BusPlanner's student list:
-     * saved again without them (the app keeps no names, user 2026-11-22).
+     * saved again without them (the app keeps no names).
      */
     fun dropNames() {
         if ("\"name\"" in (prefs.getString("runs", null) ?: "")) runs = runs

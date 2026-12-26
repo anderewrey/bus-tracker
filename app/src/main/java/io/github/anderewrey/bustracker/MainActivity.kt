@@ -174,7 +174,7 @@ private fun App(openRun: String?, onOpenRun: (String?) -> Unit, showChanges: Boo
             BackHandler { showDebug = false }
             DebugScreen { showDebug = false }
         }
-        // Above the map: its "Run setup ›" opens it, and Back returns to the map (user, 2026-11-27).
+        // Above the map: its "Run setup ›" opens it, and Back returns to the map.
         pageRun != null -> {
             BackHandler { pageKey = null }
             RunScreen(pageRun, onBack = { pageKey = null }, onChanges = {
@@ -325,13 +325,13 @@ private fun RunsScreen(
     Column(Modifier.safeDrawingPadding().padding(16.dp)) {
         Text("Bus runs", style = MaterialTheme.typography.headlineSmall)
         // Under the title so the three fit on a phone: what comes from BusPlanner, the setup,
-        // and how the phone reacts (user, 2026-11-21 and 2026-11-27).
+        // and how the phone reacts.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             HeaderLink("BusPlanner ›", onBusPlanner)
             HeaderLink("Schools & zones ›", onOverview)
             HeaderLink("Settings ›", onSettings)
         }
-        // No Play Store: this card is how a parent learns a new version is out (user, 2026-11-22).
+        // No Play Store: this card is how a parent learns a new version is out.
         val update by Updates.available.collectAsState()
         val uri = LocalUriHandler.current
         update?.let { latest ->
@@ -362,16 +362,16 @@ private fun RunsScreen(
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
             items(runs, key = { it.key }) { run ->
                 // Tapping the card opens the run's map, what a parent wants while waiting; the bell
-                // keeps its own tap, and the map links to the run's setup (user, 2026-11-27).
+                // keeps its own tap, and the map links to the run's setup.
                 Card(onClick = { onOpenMap(run) }, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        // "›": every card that opens something says so (user, 2026-11-21).
+                        // "›": every card that opens something says so.
                         Row(verticalAlignment = Alignment.Top) {
                             Box(Modifier.weight(1f)) { RunTitle(run, "${run.bus} · ${run.plannedLine}", MaterialTheme.typography.titleMedium) }
                             Text("›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                         }
                         Text(run.address)
-                        // The run's own days, when they aren't the usual Mon–Fri (user, 2026-11-21).
+                        // The run's own days, when they aren't the usual Mon–Fri.
                         ownDaysText(run.days)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         // A run no longer watched shows no line about its bus (DESIGN.md §4).
                         val shown = shownStatus(status[run.key], run.key in active, null)
@@ -380,7 +380,7 @@ private fun RunsScreen(
                                 shown.line, style = MaterialTheme.typography.bodyMedium,
                                 color = if (shown.old) MaterialTheme.colorScheme.error else Color.Unspecified,
                             )
-                            // The GPS time not with the street (user, 2026-11-27), on one line with the last check (2026-11-30).
+                            // The GPS time not with the street, on one line with the last check.
                             DetailLine(shown.reading?.reported?.let { "GPS $it" }, shown.checkedAt?.let { "checked ${clockSeconds(it)}" })
                         } else if (status[run.key] != null) {
                             Text(NOT_WATCHING, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

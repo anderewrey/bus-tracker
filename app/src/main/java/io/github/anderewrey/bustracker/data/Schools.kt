@@ -167,7 +167,7 @@ class SchoolStore(context: Context) {
 
 /**
  * The circle that holds both places where the bus was seen parked at the school, the morning's and
- * the afternoon's (user, 2026-11-23; Artboard 1.7.3): centred between them, half their distance
+ * the afternoon's (Artboard 1.7.3): centred between them, half their distance
  * plus [FIT_MARGIN_M], rounded up to 5 m, within the slider's range. Returns lat, lon and radius.
  */
 fun fitSpots(a: Pair<Double, Double>, b: Pair<Double, Double>): Triple<Double, Double, Double> {
