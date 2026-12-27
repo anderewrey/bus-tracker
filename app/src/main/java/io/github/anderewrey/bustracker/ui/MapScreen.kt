@@ -214,6 +214,7 @@ fun MapScreen(run: Run, onSetup: () -> Unit, onBack: () -> Unit) {
         if (follow.value && map != null) fit(map, listOfNotNull(bus, stop) + zoneCorners, (FIT_PADDING_DP * context.resources.displayMetrics.density).toInt())
     }
 
+    val alarm = rememberAlarmState(run)
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp)) {
             TextButton(onClick = onBack) { Text("Back") }
@@ -225,7 +226,7 @@ fun MapScreen(run: Run, onSetup: () -> Unit, onBack: () -> Unit) {
                         RunTitle(run, latest?.reading?.runLabel ?: run.key, MaterialTheme.typography.titleMedium)
                         current?.let { if (it.line.isNotEmpty()) Text(it.line, color = if (it.old) MaterialTheme.colorScheme.error else Color.Unspecified) }
                     }
-                    AlarmSwitchCompact(run)
+                    AlarmSwitch(run, alarm)
                     RefreshRing(monitored = run.key in active, nextCheck = nextCheck, refreshing = refreshing) {
                         askedAt = LocalTime.now()
                         if (run.key in active) {
@@ -249,7 +250,7 @@ fun MapScreen(run: Run, onSetup: () -> Unit, onBack: () -> Unit) {
                 DetailLine(
                     current?.reading?.reported?.let { "GPS $it" },
                     current?.checkedAt?.let { "checked ${clockSeconds(it)}" },
-                    watchingStatus(run),
+                    alarm.status.takeIf { alarm.watching },
                 )
                 if (current == null && latest != null) Text(NOT_WATCHING, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // The run's page, which the run list's card opened before it opened this map.

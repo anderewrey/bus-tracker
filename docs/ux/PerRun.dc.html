@@ -12,6 +12,9 @@
 body{margin:0}
 .ph{width:220px;height:440px;border:2px solid #444;border-radius:22px;padding:14px;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;background:#fff;font-size:12px}
 .bx{border:1.5px dashed #888;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:4px}
+.run{display:flex;justify-content:space-between;align-items:center;gap:6px;border:1px solid #bbb;border-radius:6px;padding:4px 6px}
+.run .sw{flex-shrink:0}
+.run>div{display:flex;flex-direction:column;gap:3px}
 .row{display:flex;justify-content:space-between;align-items:center}
 .sw{width:30px;height:16px;border-radius:9px;background:#2a6fdb}
 .sw.off{background:#bbb}
@@ -42,12 +45,13 @@ body{margin:0}
 <div class="ph">
 <div class="hd"><b>Bus runs</b><span>BusPlanner › · Schools &amp; zones › · Settings ›</span></div>
 <div class="bx"><div class="row"><b>Automatic start ›</b><span class="sw"></span></div><span class="mut">Mon–Fri</span></div>
-<div class="bx"><b>B101 · Pickup 7:33 AM ›</b><span class="mut">123 This Street</span><div class="row"><span></span><span class="sw"></span></div></div>
-<div class="bx"><b>B101 · Dropoff 2:39 PM ›</b><span class="mut">123 This Street</span><div class="row"><span></span><span class="sw"></span></div></div>
+<div class="bx"><b>B101</b>
+<div class="run"><div><b>Pickup 7:33 AM ›</b><span class="mut">123 This Street</span></div><span class="sw"></span></div>
+<div class="run"><div><b>Dropoff 2:39 PM ›</b><span class="mut">123 This Street</span></div><span class="sw"></span></div></div>
 </div>
 <div class="cap"><b>Out of the box.</b> Both runs follow the global days (Mon–Fri). Most parents stop here.</div>
 </div>
-<div class="ar"><b>Pickup card ›</b>, then untick every day<span style="font-size:22px">→</span></div>
+<div class="ar"><b>Pickup ›</b>, then untick every day<span style="font-size:22px">→</span></div>
 <div class="col">
 <div class="nt"><span class="nl">System notifications: none</span></div>
 <div class="ph">
@@ -66,10 +70,11 @@ body{margin:0}
 <div class="ph">
 <div class="hd"><b>Bus runs</b><span>BusPlanner › · Schools &amp; zones › · Settings ›</span></div>
 <div class="bx"><div class="row"><b>Automatic start ›</b><span class="sw"></span></div><span class="mut">Mon–Fri</span></div>
-<div class="bx"><b>B101 · Pickup 7:33 AM ›</b><span class="mut">123 This Street</span><div class="row"><span class="mut">No days set</span><span class="sw na"></span></div></div>
-<div class="bx"><b>B101 · Dropoff 2:39 PM ›</b><span class="mut">123 This Street</span><div class="row"><span></span><span class="sw"></span></div></div>
+<div class="bx"><b>B101</b>
+<div class="run"><div><b>Pickup 7:33 AM ›</b><span class="mut">123 This Street</span><span class="mut">No days set</span></div><span class="sw na"></span></div>
+<div class="run"><div><b>Dropoff 2:39 PM ›</b><span class="mut">123 This Street</span></div><span class="sw"></span></div></div>
 </div>
-<div class="cap"><b>Pickup never starts by itself</b>; its bell is greyed. The dropoff watches every school afternoon. A run's own days show on its card when they aren't Mon–Fri.</div>
+<div class="cap"><b>Pickup never starts by itself</b>; its bell is greyed. The dropoff watches every school afternoon. A run's own days show under it when they aren't Mon–Fri.</div>
 </div>
 </div>
 <div class="h2" style="margin-top:12px">Row 1.5.2 · Each run its own days</div>
@@ -79,8 +84,9 @@ body{margin:0}
 <div class="ph">
 <div class="hd"><b>Bus runs</b><span>BusPlanner › · Schools &amp; zones › · Settings ›</span></div>
 <div class="bx"><div class="row"><b>Automatic start ›</b><span class="sw"></span></div><span class="mut">Mon–Fri</span></div>
-<div class="bx"><b>B101 · Pickup 7:33 AM ›</b><span class="mut">123 This Street</span><span class="mut">Mon, Wed, Fri</span><div class="row"><span></span><span class="sw"></span></div></div>
-<div class="bx"><b>B101 · Dropoff 2:39 PM ›</b><span class="mut">123 This Street</span><span class="mut">Tue, Thu</span><div class="row"><span></span><span class="sw"></span></div></div>
+<div class="bx"><b>B101</b>
+<div class="run"><div><b>Pickup 7:33 AM ›</b><span class="mut">123 This Street</span><span class="mut">Mon, Wed, Fri</span></div><span class="sw"></span></div>
+<div class="run"><div><b>Dropoff 2:39 PM ›</b><span class="mut">123 This Street</span><span class="mut">Tue, Thu</span></div><span class="sw"></span></div></div>
 </div>
 <div class="cap"><b>Any combination</b>, set on each run's page. Automatic start stays on; each run follows its own days.</div>
 </div>
@@ -90,8 +96,9 @@ body{margin:0}
 <div class="ph">
 <div class="hd"><b>Bus runs</b><span>BusPlanner › · Schools &amp; zones › · Settings ›</span></div>
 <div class="bx"><div class="row"><b>Automatic start ›</b><span class="sw"></span></div><span class="mut">Mon–Fri</span></div>
-<div class="bx"><b>B101 · Pickup 7:33 AM ›</b><span class="mut">123 This Street</span><span class="mut">Mon, Wed, Fri</span><span>1.1 km · This Street</span><span class="mut">GPS 7:12</span><span class="mut">Watching until 8:08</span><div class="row"><span></span><span class="sw"></span></div></div>
-<div class="bx"><b>B101 · Dropoff 2:39 PM ›</b><span class="mut">123 This Street</span><span class="mut">Tue, Thu</span><div class="row"><span></span><span class="sw"></span></div></div>
+<div class="bx"><b>B101</b>
+<div class="run"><div><b>Pickup 7:33 AM ›</b><span class="mut">123 This Street</span><span class="mut">Mon, Wed, Fri</span><span>1.1 km · This Street</span><span class="mut">GPS 7:12</span><span class="mut">Watching until 8:08</span></div><span class="sw"></span></div>
+<div class="run"><div><b>Dropoff 2:39 PM ›</b><span class="mut">123 This Street</span><span class="mut">Tue, Thu</span></div><span class="sw"></span></div></div>
 </div>
 <div class="cap"><b>Wednesday:</b> the pickup watches; the dropoff won't start this afternoon.</div>
 </div>
@@ -101,8 +108,9 @@ body{margin:0}
 <div class="ph">
 <div class="hd"><b>Bus runs</b><span>BusPlanner › · Schools &amp; zones › · Settings ›</span></div>
 <div class="bx"><div class="row"><b>Automatic start ›</b><span class="sw"></span></div><span class="mut">Mon–Fri</span></div>
-<div class="bx"><b>B101 · Pickup 7:33 AM ›</b><span class="mut">123 This Street</span><span class="mut">Mon, Wed, Fri</span><div class="row"><span></span><span class="sw"></span></div></div>
-<div class="bx"><b>B101 · Dropoff 2:39 PM ›</b><span class="mut">123 This Street</span><span class="mut">Tue, Thu</span><span>1.4 km · That Street</span><span class="mut">GPS 2:20</span><span class="mut">Watching until 3:09</span><div class="row"><span></span><span class="sw"></span></div></div>
+<div class="bx"><b>B101</b>
+<div class="run"><div><b>Pickup 7:33 AM ›</b><span class="mut">123 This Street</span><span class="mut">Mon, Wed, Fri</span></div><span class="sw"></span></div>
+<div class="run"><div><b>Dropoff 2:39 PM ›</b><span class="mut">123 This Street</span><span class="mut">Tue, Thu</span><span>1.4 km · That Street</span><span class="mut">GPS 2:20</span><span class="mut">Watching until 3:09</span></div><span class="sw"></span></div></div>
 </div>
 <div class="cap"><b>Thursday:</b> no pickup in the morning, the dropoff watches. No bell to touch: the rules do it every week.</div>
 </div>
@@ -114,8 +122,9 @@ body{margin:0}
 <div class="ph">
 <div class="hd"><b>Bus runs</b><span>BusPlanner › · Schools &amp; zones › · Settings ›</span></div>
 <div class="bx"><div class="row"><b>Automatic start ›</b><span class="sw off"></span></div><span class="mut">Off until Tue Nov 24 · Mon–Fri</span></div>
-<div class="bx"><b>B101 · Pickup 7:33 AM ›</b><span class="mut">123 This Street</span><span class="mut">Mon, Wed, Fri</span><div class="row"><span></span><span class="sw off"></span></div></div>
-<div class="bx"><b>B101 · Dropoff 2:39 PM ›</b><span class="mut">123 This Street</span><span class="mut">Tue, Thu</span><div class="row"><span></span><span class="sw off"></span></div></div>
+<div class="bx"><b>B101</b>
+<div class="run"><div><b>Pickup 7:33 AM ›</b><span class="mut">123 This Street</span><span class="mut">Mon, Wed, Fri</span></div><span class="sw off"></span></div>
+<div class="run"><div><b>Dropoff 2:39 PM ›</b><span class="mut">123 This Street</span><span class="mut">Tue, Thu</span></div><span class="sw off"></span></div></div>
 </div>
 <div class="cap"><b>Automatic start off</b> for the long weekend: every bell is off, whatever the runs' days.</div>
 </div>
@@ -125,8 +134,9 @@ body{margin:0}
 <div class="ph">
 <div class="hd"><b>Bus runs</b><span>BusPlanner › · Schools &amp; zones › · Settings ›</span></div>
 <div class="bx"><div class="row"><b>Automatic start ›</b><span class="sw"></span></div><span class="mut">Mon–Fri</span></div>
-<div class="bx"><b>B101 · Pickup 7:33 AM ›</b><span class="mut">123 This Street</span><span class="mut">Mon, Wed, Fri</span><div class="row"><span></span><span class="sw"></span></div></div>
-<div class="bx"><b>B101 · Dropoff 2:39 PM ›</b><span class="mut">123 This Street</span><span class="mut">Tue, Thu</span><div class="row"><span></span><span class="sw"></span></div></div>
+<div class="bx"><b>B101</b>
+<div class="run"><div><b>Pickup 7:33 AM ›</b><span class="mut">123 This Street</span><span class="mut">Mon, Wed, Fri</span></div><span class="sw"></span></div>
+<div class="run"><div><b>Dropoff 2:39 PM ›</b><span class="mut">123 This Street</span><span class="mut">Tue, Thu</span></div><span class="sw"></span></div></div>
 </div>
 <div class="cap"><b>Back as it was.</b> The runs' own days were never changed.</div>
 </div>

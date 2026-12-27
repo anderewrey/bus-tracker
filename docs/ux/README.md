@@ -14,7 +14,7 @@ control does in each context.
 | | 1.5 · Per-run rules | `PerRun.dc.html` |
 | | 1.6 · Heads-up zone | `HeadsUp.dc.html` |
 | | 1.7 · School page | `School.dc.html` |
-| | 1.8 · Run cards open the map | `Cards.dc.html` |
+| | 1.8 · Bus cards, whose runs open the map | `Cards.dc.html` |
 | 2 · Tests | 2.1 · This Street, That Street, The Other Street | `ThisStreet.dc.html` |
 
 `canvas.json` lists the pages and artboards (names, positions, sizes). Each `.dc.html` is one

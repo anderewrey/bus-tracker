@@ -17,7 +17,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -85,9 +84,10 @@ import io.github.anderewrey.bustracker.monitor.ensureChannels
 import io.github.anderewrey.bustracker.monitor.testRing
 import io.github.anderewrey.bustracker.ui.MapScreen
 import io.github.anderewrey.bustracker.ui.GeocoderTest
-import io.github.anderewrey.bustracker.ui.AlarmRow
+import io.github.anderewrey.bustracker.ui.AlarmSwitch
 import io.github.anderewrey.bustracker.ui.DetailLine
 import io.github.anderewrey.bustracker.ui.RunTitle
+import io.github.anderewrey.bustracker.ui.rememberAlarmState
 import kotlinx.coroutines.launch
 import androidx.lifecycle.lifecycleScope
 
@@ -308,7 +308,7 @@ private fun LoginScreen(onDebug: () -> Unit, onImported: () -> Unit, onDone: () 
 }
 
 @Composable
-private fun RunsScreen(
+internal fun RunsScreen(
     runs: List<Run>,
     changes: Int,
     onShowChanges: () -> Unit,
@@ -319,7 +319,6 @@ private fun RunsScreen(
     onSettings: () -> Unit,
 ) {
     val status by Session.status.collectAsState()
-    val active by Session.active.collectAsState()
 
     Column(Modifier.safeDrawingPadding().padding(16.dp)) {
         Text("Bus runs", style = MaterialTheme.typography.headlineSmall)
@@ -359,35 +358,50 @@ private fun RunsScreen(
         if (runs.isEmpty()) Text("No bus run found on this account.", Modifier.padding(vertical = 8.dp))
         else AutoStartRow(runs, onWatchingDays)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
-            items(runs, key = { it.key }) { run ->
-                // Tapping the card opens the run's map, what a parent wants while waiting; the bell
-                // keeps its own tap, and the map links to the run's setup.
-                Card(onClick = { onOpenMap(run) }, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        // "›": every card that opens something says so.
-                        Row(verticalAlignment = Alignment.Top) {
-                            Box(Modifier.weight(1f)) { RunTitle(run, "${run.bus} · ${run.plannedLine}", MaterialTheme.typography.titleMedium) }
-                            Text("›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                        }
-                        Text(run.address)
-                        // The run's own days, when they aren't the usual Mon–Fri.
-                        ownDaysText(run.days)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        // A run no longer watched shows no line about its bus (DESIGN.md §4).
-                        val shown = shownStatus(status[run.key], run.key in active, null)
-                        if (shown != null) {
-                            Text(
-                                shown.line, style = MaterialTheme.typography.bodyMedium,
-                                color = if (shown.old) MaterialTheme.colorScheme.error else Color.Unspecified,
-                            )
-                            // The GPS time not with the street, on one line with the last check.
-                            DetailLine(shown.reading?.reported?.let { "GPS $it" }, shown.checkedAt?.let { "checked ${clockSeconds(it)}" })
-                        } else if (status[run.key] != null) {
-                            Text(NOT_WATCHING, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        AlarmRow(run, Modifier.fillMaxWidth())
+            items(runs.groupBy { it.bus }.toList(), key = { it.first }) { (bus, own) ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(bus, Modifier.padding(start = 8.dp, top = 4.dp), style = MaterialTheme.typography.titleMedium)
+                        own.forEach { RunRow(it, status[it.key]) { onOpenMap(it) } }
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * One run, a block of its own on its bus's card: each opens its own map, what a parent wants while
+ * waiting, and the map links to the run's setup. The bell keeps its own tap.
+ */
+@Composable
+private fun RunRow(run: Run, status: RunStatus?, onOpenMap: () -> Unit) {
+    val alarm = rememberAlarmState(run)
+    Surface(onClick = onOpenMap, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Row {
+                    RunTitle(run, run.plannedLine, MaterialTheme.typography.titleSmall, Modifier.weight(1f, fill = false))
+                    // "›": everything that opens something says so.
+                    Text(" ›", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                }
+                // Each run has its own: the pickup and the dropoff may be at different stops.
+                Text(run.address, style = MaterialTheme.typography.bodyMedium)
+                // The run's own days, when they aren't the usual Mon–Fri.
+                DetailLine(ownDaysText(run.days))
+                // A run no longer watched shows no line about its bus (DESIGN.md §4).
+                shownStatus(status, alarm.watching, null)?.let { shown ->
+                    Text(
+                        shown.line, style = MaterialTheme.typography.bodyMedium,
+                        color = if (shown.old) MaterialTheme.colorScheme.error else Color.Unspecified,
+                    )
+                    // The GPS time not with the street, on one line with the last check.
+                    DetailLine(shown.reading?.reported?.let { "GPS $it" }, shown.checkedAt?.let { "checked ${clockSeconds(it)}" })
+                }
+                // The period's times are on the run's page, not here.
+                if (alarm.watching || alarm.period == null) DetailLine(alarm.status)
+            }
+            AlarmSwitch(run, alarm)
         }
     }
 }

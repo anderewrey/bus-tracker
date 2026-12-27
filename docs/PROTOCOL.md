@@ -94,7 +94,7 @@ Handle these entry types:
 | No network with internet access (Android) | Phone | Status "Waiting for network", no request, no login; the check runs again 30 s later |
 | A request that never reached the portal (address lookup failed, timeout, connection refused) while Android says online | Phone | Status "Network problem, retrying"; the next check is the plain Refresh again, and only a second network failure in a row loads the page again |
 
-**Data age on screen:** a position whose "updated" time is more than 2 minutes behind the phone's clock gets "updated N min ago" in its status line, and one with no "updated" time gets "not live"; the line is red on the run card and the map (errors, "Waiting for network" and "Network problem, retrying" too). The tracking notification shows the same words, without color. "GPS h:mm" (the bus's own fix) stays as it is: an old one is normal for a parked bus.
+**Data age on screen:** a position whose "updated" time is more than 2 minutes behind the phone's clock gets "updated N min ago" in its status line, and one with no "updated" time gets "not live"; the line is red on the bus card and the map (errors, "Waiting for network" and "Network problem, retrying" too). The tracking notification shows the same words, without color. "GPS h:mm" (the bus's own fix) stays as it is: an old one is normal for a parked bus.
 
 **Fields used**
 
