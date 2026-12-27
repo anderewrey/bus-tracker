@@ -69,18 +69,20 @@ key on both apps.
 
 `.github/workflows/ci.yml`:
 
-- **Every push and pull request:** license headers, unit tests, a debug build. The APKs
-  (`bus-tracker.apk` for phones, `bus-tracker-emulator.apk`) are kept 30 days on the run's page,
-  under Artifacts, each on its own and not zipped (`upload-artifact` with `archive: false`): a tap
-  downloads the .apk itself. Downloading still needs a GitHub login. On `main`, a zipped `apks`
-  artifact (APKs, version, notes) is also kept one day for the release job.
-- **Push to `main`:** also the release build, published as a GitHub **pre-release**: tag
-  `build-<versionCode>`, title the versionName, notes the commit's message, the two APKs
-  attached. Without the key's secrets, the run fails instead of publishing an APK with a
-  throwaway key.
+- **Every pull request and push to `main`:** license headers and unit tests. The run's page shows
+  what the app decided on the made-up trips, and what the tests cover (DESIGN.md §8, Tests).
+- **Pull request:** also a debug build. The APKs (`bus-tracker.apk` for phones,
+  `bus-tracker-emulator.apk`) are kept 30 days on the run's page, under Artifacts, each on its own
+  and not zipped (`upload-artifact` with `archive: false`): a tap downloads the .apk itself.
+  Downloading still needs a GitHub login.
+- **Push to `main`:** also the release build, published as a GitHub **pre-release** once the
+  tests, which run beside it, have passed: tag `build-<versionCode>`, title the versionName, notes
+  the commit's message, the two APKs attached. Without the key's secrets, the run fails instead
+  of publishing an APK with a throwaway key. The run's page keeps the APKs too, and for one day a
+  zipped `apks` artifact (APKs, version, notes) for the prerelease job.
 
-`.github/workflows/site.yml` publishes `site/` on GitHub Pages when it changes on `main`
-(Settings › Pages › Source: GitHub Actions, once).
+`.github/workflows/release.yml`, only with its **Run workflow** button: makes an official version,
+then publishes the site as of that version (below).
 
 ## Run workflow: making an official version
 
@@ -91,19 +93,23 @@ so the app is named after the version (`0.23`, not `0.23-0-g6fe0ddd`). The code 
 tested; the new versionCode makes the phone take it as an update. Next builds are named after it
 (`0.23-1-g…`).
 
-- Where: Actions tab › CI › Run workflow, also in GitHub's phone app.
+- Where: Actions tab › Release › Run workflow, also in GitHub's phone app.
 - Two fields, both optional: the build (`build-N`; empty: the latest pre-release) and the version
   (`0.23`; empty: the minor version after the last version tag, from `scripts/next-version.sh`).
 - It builds that commit again with the version tag on it, then pushes the annotated tag, replaces
   the release's APKs, renames it to the version, replaces its notes with the version's section of
   the changelog (below), and makes it a full release, the latest one. About 3 minutes.
+- Then it publishes `site/`, with the sketches of `docs/ux`, on GitHub Pages from the version's
+  commit (Settings › Pages › Source: GitHub Actions, once). The site always shows the version
+  parents can download, so a change to it waits for the next version. If only this part fails,
+  "Re-run failed jobs" on the run publishes it again.
 - It refuses a build that isn't a pre-release, a version tag that already exists, or a version
   with nothing in the changelog. When it refuses or the build fails, nothing is pushed or changed.
-- The fields' labels are fixed text in `ci.yml` (GitHub can't compute them), so each
+- The fields' labels are fixed text in `release.yml` (GitHub can't compute them), so each
   pre-release's notes start with what Run workflow would make of it ("To make this build version
-  0.23: Run workflow with empty fields while it is the latest pre-release, or with build
-  build-N."). The run's summary page shows what it did
-  (pre-release, name in the app, versionCode, release).
+  0.23: Actions > Release > Run workflow, with empty fields while it is the latest pre-release, or
+  with build build-N."). The run's summary page shows what it did (pre-release, name in the app,
+  versionCode, release).
 - The release keeps its `build-N` tag, which no longer matches the new APK's versionCode.
 - The workflow pushes the tag itself, so no tag push is needed from a computer.
 

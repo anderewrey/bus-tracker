@@ -89,7 +89,7 @@ fun replay(
     return decided
 }
 
-/** Prints what was decided as the app's Log lines, for the Trip replay workflow's summary. */
+/** Prints what was decided as the app's Log lines, for the summary of the CI run. */
 fun printDecided(title: String, run: Run, decided: List<Pair<String, WatchEvent>>) {
     println("--- $title")
     for ((time, event) in decided) println("$time ${event.line(run.key) ?: event}")

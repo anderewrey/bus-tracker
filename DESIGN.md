@@ -435,8 +435,8 @@ The app acts on what BusPlanner notices say, not only shows them. The newest not
 - **From page to page** (`NavigationTest`): the whole app on the simulated phone, with empty maps: what each link and notification opens, and where Back leads.
 - **Whole mornings** (`SchoolMorningTest`), on the simulated phone with `FakePortal`: the app starts watching by itself, follows the bus, rings and stops, also when nobody answers, the session is lost, the bus is late or the user stops watching.
 - **Two buses** (`TwoBusesTest`): two children on two buses, watched at the same time; what happens to one run leaves the other alone.
-- **Trip replay workflow:** runs the trips on every push and shows the result on the run's page. CI runs them too.
-- **Coverage:** `./gradlew createDebugUnitTestCoverageReport` (JaCoCo) shows what no test reaches. The Trip replay workflow shows it per file (`scripts/coverage.py`). It is there to find gaps: no minimum to reach.
+- **In CI:** the run's page shows what the app decided on each trip.
+- **Coverage:** `./gradlew createDebugUnitTestCoverageReport` (JaCoCo) shows what no test reaches. CI shows it per file (`scripts/coverage.py`). It is there to find gaps: no minimum to reach.
 - **Made-up data only:** never positions, streets or schools from a real log.
 - **Not covered:** the maps, which need a real display, and what only a real phone does: the sound heard, Do Not Disturb, battery saving.
 

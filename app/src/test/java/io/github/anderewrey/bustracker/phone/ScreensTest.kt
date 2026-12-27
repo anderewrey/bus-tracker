@@ -8,14 +8,21 @@ import android.app.NotificationManager
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import io.github.anderewrey.bustracker.RunsScreen
 import io.github.anderewrey.bustracker.Session
 import io.github.anderewrey.bustracker.data.AppSettings
 import io.github.anderewrey.bustracker.data.Run
@@ -28,12 +35,14 @@ import io.github.anderewrey.bustracker.ui.SettingsScreen
 import io.github.anderewrey.bustracker.ui.WatchingDaysScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.time.DayOfWeek.MONDAY
+import java.time.LocalDate
 
 /** The app's own screens on a simulated phone: what a tap shows and saves. Not the maps, which need a real display. */
 @RunWith(RobolectricTestRunner::class)
@@ -49,6 +58,13 @@ class ScreensTest {
     private fun save(vararg runs: Run) {
         Store(app).runs = runs.toList()
         Session.init(app)
+    }
+
+    /** What other tests left in memory. */
+    @Before
+    fun forget() {
+        Session.logout(app)
+        Session.setActive(emptySet())
     }
 
     /** The switch or box on the same line as [label]. */
@@ -126,5 +142,65 @@ class ScreensTest {
         drawHeadsUp.assertIsEnabled()
         screen.onNodeWithText("Set a main zone first.").assertDoesNotExist()
         assertFalse(Session.runs.value.single().mainZone.isNullOrEmpty())
+    }
+
+    private fun runsScreen(onOpenMap: (Run) -> Unit = {}) = screen.setContent {
+        val runs by Session.runs.collectAsState()
+        RunsScreen(runs, changes = 0, onShowChanges = {}, onOpenMap = onOpenMap, onWatchingDays = {}, onBusPlanner = {}, onOverview = {}, onSettings = {})
+    }
+
+    /** One card per bus, two buses on one screen; each run keeps its own stop, which may differ. */
+    @Test
+    fun theRunsOfABusShareItsCard() {
+        save(am, am.copy(key = "B102 AM", bus = "B102", time = "7:48 AM"), pm.copy(address = "THIS ST & THAT ST"), pm.copy(key = "B102 PM", bus = "B102", time = "2:54 PM"))
+        runsScreen()
+        val shown = listOf("B101", "Pickup 7:33 AM", "123 THIS ST", "Dropoff 2:39 PM", "THIS ST & THAT ST", "B102", "Pickup 7:48 AM", "Dropoff 2:54 PM")
+        val tops = shown.map { screen.onAllNodesWithText(it, useUnmergedTree = true)[0].fetchSemanticsNode().positionInRoot.y }
+        assertEquals("from top to bottom", tops.sorted(), tops)
+        screen.onAllNodesWithText("B101", useUnmergedTree = true).assertCountEquals(1)
+        for (last in listOf("Dropoff 2:39 PM", "Dropoff 2:54 PM")) switch(last).assertIsDisplayed()
+    }
+
+    @Test
+    fun aTapOnARunOpensItsMap() {
+        save(am, pm)
+        val opened = mutableListOf<Run>()
+        runsScreen { opened += it }
+        screen.onNodeWithText("Dropoff 2:39 PM").performClick()
+        screen.onNodeWithText("Pickup 7:33 AM").performClick()
+        assertEquals(listOf("B101 PM", "B101 AM"), opened.map { it.key })
+    }
+
+    /** One bell off leaves the other on, and opens no map. */
+    @Test
+    fun eachRunHasItsOwnBell() {
+        save(am, pm)
+        val opened = mutableListOf<Run>()
+        runsScreen { opened += it }
+        switch("Pickup 7:33 AM").assertIsOn().performClick()
+        screen.waitForIdle()
+        switch("Pickup 7:33 AM").assertIsOff()
+        switch("Dropoff 2:39 PM").assertIsOn()
+        assertEquals(setOf("B101 AM"), Session.choices.value.skipped.keys)
+        switch("Dropoff 2:39 PM").performClick()
+        switch("Pickup 7:33 AM").performClick()
+        screen.waitForIdle()
+        assertEquals(setOf("B101 PM"), Session.choices.value.skipped.keys)
+        assertEquals(emptyList<Run>(), opened)
+    }
+
+    /** What is known of the bus shows under the run watched, not under the other. */
+    @Test
+    fun onlyTheWatchedRunShowsItsStatus() {
+        save(am, pm.copy(days = emptySet()))
+        Session.setActive(setOf(am.key))
+        Session.setWatchEnd(am.key, LocalDate.now().atTime(8, 3))
+        runsScreen()
+        screen.onNodeWithText("Pickup 7:33 AM").assert(hasText("Watching until 8:03 AM".replace(' ', '\u00A0')))
+        screen.onNodeWithText("Dropoff 2:39 PM").assert(hasText("No days set".replace(' ', '\u00A0')))
+        switch("Dropoff 2:39 PM").assertIsNotEnabled()
+        Session.setActive(emptySet())
+        screen.waitForIdle()
+        screen.onNodeWithText("Watching", substring = true).assertDoesNotExist()
     }
 }
