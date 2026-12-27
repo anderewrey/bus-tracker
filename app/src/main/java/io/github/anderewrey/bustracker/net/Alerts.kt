@@ -29,11 +29,8 @@ data class BusAlert(
     val routeRun: String,
     val action: String,
     val comment: String,
-    val appliesTo: String,
     val created: String,
     val createdMs: Long?,
-    val operator: String,
-    val schools: String,
 ) {
     /** The bus number, e.g. "B102" from "B102 (B102 XYZ_ABC_PU)". */
     val bus: String get() = routeRun.trim().substringBefore(' ').substringBefore('(')
@@ -53,11 +50,8 @@ fun parseBusAlerts(json: String): List<BusAlert> {
             routeRun = s("RouteRun"),
             action = s("Action"),
             comment = s("Comment"),
-            appliesTo = s("AppliesTo"),
             created = s("CreateTimeDisplay"),
             createdMs = DATE_MS.find(s("CreateTime"))?.groupValues?.get(1)?.toLongOrNull(),
-            operator = s("Operator"),
-            schools = s("AffectsSchools"),
         )
     }
 }

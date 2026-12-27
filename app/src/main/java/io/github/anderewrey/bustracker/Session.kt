@@ -99,9 +99,6 @@ private const val SOFT_RELOGIN_MS = 5 * 60_000L
 private val CLOCK = DateTimeFormatter.ofPattern("h:mm:ss a", Locale.US)
 private val PERIOD = DateTimeFormatter.ofPattern("EEE H:mm", Locale.ENGLISH)
 
-/** The runs saved by a scan, and what it found different from the previous scan. */
-data class ScanResult(val runs: List<Run>, val changes: List<RunChange>)
-
 /**
  * Live status of one run, shared by the service, the notification and the screens. [byHand]: the
  * answer to a tap on ↻; [at]: when it was set, on the monotonic clock ([System.nanoTime]).
@@ -219,19 +216,24 @@ object Session {
         _notices.value = if (alert == null) _notices.value - key else _notices.value + (key to alert)
     }
 
-    /**
-     * Today's BusPlanner notices for every run, watched or not, so each run's card shows its own
-     * all day (DESIGN.md §7.3): fetched when the app comes to the front and after a reload. A
-     * failure keeps what is shown and is only logged.
-     */
-    suspend fun refreshNotices(context: Context) {
-        val portal = Store(context).portal ?: return
-        val all = try {
+    /** Today's BusPlanner notices; null when they can't be read, which is only logged. */
+    suspend fun fetchNotices(context: Context): List<BusAlert>? {
+        val portal = Store(context).portal ?: return null
+        return try {
             withContext(Dispatchers.IO) { fetchBusAlerts(portal) }
         } catch (e: Exception) {
             AppLog.log("bus alerts: error ${e.message ?: e.javaClass.simpleName}")
-            return
+            null
         }
+    }
+
+    /**
+     * Today's BusPlanner notices for every run, watched or not, so each run's card shows its own
+     * all day (DESIGN.md §7.3): fetched when the app comes to the front and after a reload. A
+     * failure keeps what is shown.
+     */
+    suspend fun refreshNotices(context: Context) {
+        val all = fetchNotices(context) ?: return
         for (run in _runs.value) setNotice(run.key, currentNotice(all, run))
     }
 
@@ -354,7 +356,7 @@ object Session {
     }
 
     /** Checks the login, then scans the account; saves both only when everything worked. */
-    suspend fun loginAndScan(context: Context, portal: String, email: String, password: String): List<Run> {
+    suspend fun loginAndScan(context: Context, portal: String, email: String, password: String) {
         withContext(Dispatchers.IO) {
             lock.withLock {
                 val client = clientFor(portal)
@@ -364,7 +366,7 @@ object Session {
             }
         }
         Store(context).saveLogin(portal, email, password)
-        return scan(context, "login").runs
+        scan(context, "login")
     }
 
     /** Loads what the screens show from the saved state; called once when the app process starts. */
@@ -386,7 +388,7 @@ object Session {
      * every difference waits on the Changes screen, and a moved stop or a replacing run keeps
      * the past stop's zones until the user answers.
      */
-    suspend fun scan(context: Context, why: String = "requested"): ScanResult {
+    suspend fun scan(context: Context, why: String = "requested"): List<RunChange> {
         AppLog.log("scan started ($why)")
         val result = withLogin(context) { it.scan() }
         val scanned = buildRuns(result)
@@ -443,7 +445,7 @@ object Session {
         }
         if (result.isEmpty()) AppLog.log("scan: no stop list found on the account")
         Scheduler.reschedule(context)
-        return ScanResult(runs, fresh)
+        return fresh
     }
 
     /** The schools the app knows, with the position it uses for each (DESIGN.md §5.3). */

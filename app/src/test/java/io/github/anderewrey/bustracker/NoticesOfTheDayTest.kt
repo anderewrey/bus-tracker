@@ -48,6 +48,6 @@ class NoticesOfTheDayTest {
     }
 
     private fun notice(bus: String, action: String, hour: Int, minute: Int) = BusAlert(
-        bus, action, "", "", "", LocalDateTime.of(2026, 11, 23, hour, minute).toInstant(ZoneOffset.UTC).toEpochMilli(), "", "",
+        bus, action, "", "", LocalDateTime.of(2026, 11, 23, hour, minute).toInstant(ZoneOffset.UTC).toEpochMilli(),
     )
 }
