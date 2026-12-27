@@ -7,6 +7,7 @@ import android.app.AlarmManager
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.Service
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Looper
@@ -25,7 +26,10 @@ import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowNetworkCapabilities
+import org.robolectric.shadows.ShadowService
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.Key
@@ -65,12 +69,15 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
 
     /** Titles of the notifications in the shade. */
     val shown get() = manager.activeNotifications.map { it.notification.extras.getString(Notification.EXTRA_TITLE) }
-    /** Title of the alarm that rings; null in silence. */
-    val ringing get() = manager.activeNotifications.map { it.notification }.singleOrNull { it.rings }?.extras?.getString(Notification.EXTRA_TITLE)
-    val watching get() = Session.active.value.isNotEmpty()
+    /** Titles of the alarms that ring. */
+    val ringing get() = manager.activeNotifications.map { it.notification }.filter { it.rings }.map { it.extras.getString(Notification.EXTRA_TITLE) }
+    /** Title of the notification that keeps the service running: the user can't remove it, nor the app cancel it. */
+    val servicesOwn get() = shadowOf(service.get()).lastForegroundNotification?.extras?.getString(Notification.EXTRA_TITLE)
+    /** The runs being watched. */
+    val watching get() = Session.active.value
 
-    /** The end of watching the app shows, "08:03"; null when it isn't watching. */
-    val watchingUntil get() = Session.watchEnd.value.values.singleOrNull()?.toLocalTime()?.toString()
+    /** The end of watching the app shows for [run], "08:03"; null when it isn't watched. */
+    fun watchingUntil(run: Run) = Session.watchEnd.value[run.key]?.toLocalTime()?.toString()
 
     /** When Android will start watching: from the alarm the app set, so ask before the clock moves again. */
     val nextStart: String
@@ -80,11 +87,11 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
             return "${if (local.toLocalDate() == day) "today" else if (local.toLocalDate() == day.plusDays(1)) "tomorrow" else "$local"} ${local.toLocalTime()}"
         }
 
-    /** The user is logged in and [run] is set up; it is 6:50 AM. */
-    fun prepare(run: Run, zones: List<Zone>, school: SchoolFix) {
+    /** The user is logged in and [runs] are set up; it is 6:50 AM. */
+    fun prepare(runs: List<Run>, zones: List<Zone>, school: SchoolFix) {
         clock("6:50")
         Store(app).saveLogin(portal.client.base, FakePortal.USER, FakePortal.PASSWORD)
-        Store(app).runs = listOf(run)
+        Store(app).runs = runs
         // No rescan during the trip.
         Store(app).lastScan = day
         ZoneStore(app).zones = zones
@@ -93,10 +100,10 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
         Scheduler.reschedule(app)
     }
 
-    /** At [time], Android fires the start alarm the app set, and the first check sees the bus at [bus]. */
-    fun startsAt(time: String, bus: Pair<Double, Double>) {
+    /** At [time], Android fires the start alarm the app set, and the next check sees the buses at [buses], in the order of the runs. */
+    fun startsAt(time: String, vararg buses: Pair<Double, Double>) {
         val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.single()
-        check(time, bus) {
+        check(time, buses) {
             @Suppress("DEPRECATION") // Robolectric has no other way to it.
             alarm.operation!!.send()
             shadowOf(Looper.getMainLooper()).idle()
@@ -104,26 +111,26 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
         }
     }
 
-    /** The next 30 s check, at [time] on the phone's clock: the bus is at [bus]. */
-    fun check(time: String, bus: Pair<Double, Double>) = check(time, bus) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(30)) }
+    /** The next 30 s check, at [time] on the phone's clock: the buses are at [buses], in the order of the runs. */
+    fun check(time: String, vararg buses: Pair<Double, Double>) = check(time, buses) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(30)) }
 
-    private fun check(time: String, bus: Pair<Double, Double>, begin: () -> Unit) {
+    private fun check(time: String, buses: Array<out Pair<Double, Double>>, begin: () -> Unit) {
         clock(time)
-        portal.bus = bus
+        portal.buses = Session.runs.value.map { it.students.first().guid }.zip(buses).toMap()
         portal.updated = LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm:ss a", Locale.US))
         begin()
         // The portal answers on another thread: until the check is over, and the next one or the end is set.
         val limit = System.nanoTime() + Duration.ofSeconds(20).toNanos()
-        while (watching && Session.nextCheck.value == null) {
+        while (watching.isNotEmpty() && Session.nextCheck.value == null) {
             if (System.nanoTime() > limit) throw AssertionError("the check at $time didn't end")
             shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(1)
         }
     }
 
-    /** The user taps [button] on a notification. */
-    fun tap(button: String) {
-        manager.activeNotifications.flatMap { it.notification.actions.orEmpty().toList() }.single { it.title == button }.actionIntent.send()
+    /** The user taps [button] on the notification titled [on]. */
+    fun tap(button: String, on: String) {
+        manager.activeNotifications.map { it.notification }.single { it.extras.getString(Notification.EXTRA_TITLE) == on }.actions.single { it.title == button }.actionIntent.send()
         runService()
     }
 
@@ -165,6 +172,18 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
         service.destroy()
         Security.removeProvider(PasswordSafe.NAME)
         TimeZone.setDefault(realZone)
+    }
+}
+
+/** Android removes the notification a service had when the service takes another one; Robolectric leaves it. */
+@Implements(Service::class)
+class OneForegroundNotification : ShadowService() {
+    @Implementation
+    override fun startForeground(id: Int, notification: Notification, type: Int) {
+        if (isLastForegroundNotificationAttached && lastForegroundNotificationId != id) {
+            RuntimeEnvironment.getApplication().getSystemService(NotificationManager::class.java).cancel(lastForegroundNotificationId)
+        }
+        super.startForeground(id, notification, type)
     }
 }
 

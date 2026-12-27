@@ -21,7 +21,7 @@ class PortalSessionTest {
     fun eachRefreshBringsTheNewPosition() {
         portal.login()
         assertEquals(44.7384 to -63.3055, position())
-        portal.bus = 44.7379 to -63.3051
+        portal.buses = mapOf(FakePortal.CHILD to (44.7379 to -63.3051))
         portal.updated = "7:25:00 AM"
         assertEquals(44.7379 to -63.3051, position())
         assertEquals("7:25:00 AM", portal.client.refresh("child").updated)

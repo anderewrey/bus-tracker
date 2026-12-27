@@ -15,6 +15,8 @@ drew on the map, so you know when to head out to the stop.
   and finds every student on the account and their bus runs (pickup and dropoff).
 - **Watches each run during its own period**, started automatically on the days you pick, with a
   per-run Alarm switch. Checks the bus position every 30 s, like the portal's Refresh button.
+- **Several children, several buses:** runs can be watched at the same time, each with its own
+  notification, alarm and end.
 - **Main zone, drawn on the phone:** tap the corners of an area around your stop. When the bus
   enters it, an alarm rings (through Do Not Disturb if you allow it).
 - **Map** with the bus, your stop and the zone, a countdown to the next check, and how old the
@@ -37,8 +39,8 @@ drew on the map, so you know when to head out to the stop.
 
 ## Building
 
-Requirements: JDK 17 or newer, the Android SDK (compile SDK 37), and a device or emulator with
-Android 10 (API 29) or newer.
+Requirements: JDK 21 or newer (17 is enough without the tests), the Android SDK (compile SDK 37),
+and a device or emulator with Android 10 (API 29) or newer.
 
 ```bash
 ./gradlew testDebugUnitTest assembleDebug assembleRelease
