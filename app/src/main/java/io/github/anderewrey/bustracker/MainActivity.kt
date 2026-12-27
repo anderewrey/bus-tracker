@@ -46,6 +46,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -91,8 +92,8 @@ import kotlinx.coroutines.launch
 import androidx.lifecycle.lifecycleScope
 
 class MainActivity : ComponentActivity() {
-    private val openRun = mutableStateOf<String?>(null)
-    private val openChanges = mutableStateOf(false)
+    /** What opened the app: its icon, or the last notification. */
+    private val opened = mutableStateOf<Intent?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -106,13 +107,13 @@ class MainActivity : ComponentActivity() {
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
-        openRun.value = intent.getStringExtra(EXTRA_RUN)
+        opened.value = intent
         silenceIfAsked(intent)
-        openChanges.value = intent.getStringExtra(EXTRA_SCREEN) == SCREEN_CHANGES
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    App(openRun.value, { openRun.value = it }, openChanges.value, { openChanges.value = it })
+                    // A notification's page replaces whatever page the app was left on.
+                    key(opened.value) { App(opened.value) }
                 }
             }
         }
@@ -138,23 +139,25 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.getStringExtra(EXTRA_RUN)?.let { openRun.value = it }
         silenceIfAsked(intent)
-        if (intent.getStringExtra(EXTRA_SCREEN) == SCREEN_CHANGES) {
-            openRun.value = null
-            openChanges.value = true
-        }
+        // A test alarm is about no run: the app stays where it is.
+        if (intent.opensChanges || Session.runs.value.any { it.key == intent.getStringExtra(EXTRA_RUN) }) opened.value = intent
     }
 }
 
+private val Intent.opensChanges get() = getStringExtra(EXTRA_SCREEN) == SCREEN_CHANGES
+
+/** The app's pages, starting on the one [opened] asks for. */
 @Composable
-private fun App(openRun: String?, onOpenRun: (String?) -> Unit, showChanges: Boolean, onShowChanges: (Boolean) -> Unit) {
+private fun App(opened: Intent?) {
     val context = LocalContext.current
     val store = remember { Store(context) }
     var loggedIn by remember { mutableStateOf(store.hasLogin) }
     val runs by Session.runs.collectAsState()
     val changes by Session.changes.collectAsState()
 
+    var openRun by remember { mutableStateOf(opened?.getStringExtra(EXTRA_RUN)) }
+    var showChanges by remember { mutableStateOf(opened?.opensChanges == true) }
     var showDebug by remember { mutableStateOf(false) }
     var pageKey by remember { mutableStateOf<String?>(null) }
     var showSettings by remember { mutableStateOf(false) }
@@ -165,8 +168,6 @@ private fun App(openRun: String?, onOpenRun: (String?) -> Unit, showChanges: Boo
 
     val mapRun = runs.firstOrNull { it.key == openRun }
     val pageRun = runs.firstOrNull { it.key == pageKey }
-    // A map opened from a notification shows the map, not a run's setup left open under it.
-    LaunchedEffect(openRun) { if (openRun != null) pageKey = null }
     when {
         showDebug -> {
             BackHandler { showDebug = false }
@@ -177,10 +178,10 @@ private fun App(openRun: String?, onOpenRun: (String?) -> Unit, showChanges: Boo
             BackHandler { pageKey = null }
             RunScreen(pageRun, onBack = { pageKey = null }, onChanges = {
                 pageKey = null
-                onOpenRun(null)
+                openRun = null
                 showOverview = false
                 showSettings = false
-                onShowChanges(true)
+                showChanges = true
             })
         }
         watchingDays && loggedIn -> {
@@ -199,7 +200,7 @@ private fun App(openRun: String?, onOpenRun: (String?) -> Unit, showChanges: Boo
                 onChanges = {
                     showOverview = false
                     showSettings = false
-                    onShowChanges(true)
+                    showChanges = true
                 },
                 onSchool = { schoolName = it },
                 onRun = { pageKey = it.key },
@@ -209,9 +210,9 @@ private fun App(openRun: String?, onOpenRun: (String?) -> Unit, showChanges: Boo
             BackHandler { showSettings = false }
             SettingsScreen(onBack = { showSettings = false }, onDebug = { showDebug = true }, onImported = { loggedIn = Store(context).hasLogin })
         }
-        showBusPlanner && !showChanges && mapRun == null -> {
+        showBusPlanner && !showChanges -> {
             BackHandler { showBusPlanner = false }
-            BusPlannerScreen(onBack = { showBusPlanner = false }, onShowChanges = { onShowChanges(true) }, onLogout = {
+            BusPlannerScreen(onBack = { showBusPlanner = false }, onShowChanges = { showChanges = true }, onLogout = {
                 runs.forEach { MonitorService.stop(context, it.key) }
                 Session.logout(context)
                 showBusPlanner = false
@@ -222,18 +223,18 @@ private fun App(openRun: String?, onOpenRun: (String?) -> Unit, showChanges: Boo
             })
         }
         mapRun != null -> {
-            BackHandler { onOpenRun(null) }
-            MapScreen(mapRun, onSetup = { pageKey = mapRun.key }) { onOpenRun(null) }
+            BackHandler { openRun = null }
+            MapScreen(mapRun, onSetup = { pageKey = mapRun.key }) { openRun = null }
         }
         showChanges -> {
-            BackHandler { onShowChanges(false) }
-            ChangesScreen(changes) { onShowChanges(false) }
+            BackHandler { showChanges = false }
+            ChangesScreen(changes) { showChanges = false }
         }
         else -> RunsScreen(
             runs = runs,
             changes = changes.size,
-            onShowChanges = { onShowChanges(true) },
-            onOpenMap = { onOpenRun(it.key) },
+            onShowChanges = { showChanges = true },
+            onOpenMap = { openRun = it.key },
             onWatchingDays = { watchingDays = true },
             onBusPlanner = { showBusPlanner = true },
             onOverview = { showOverview = true },

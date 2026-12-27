@@ -374,7 +374,7 @@ There is no decoration: no coloured icon, no map snapshot, nothing beyond what t
   - Android 13+ asks through a listener; Android 10 to 12's blocking call runs on a background thread, never the main one.
   - **Test geocoder** (Debug screen): looks up a point (filled in with the last bus position) and lists the 10 candidates (`featureName`, `thoroughfare`, `subThoroughfare`, first address line, position and distance) and the street text the app would show. On the screen only, never in the Log.
 - **Buttons:** Open map and **Silence** (stops the sound only).
-- Known gap: when the app was left on Settings, Debug, Schools & zones, a school's page or Watching days, that page stays in front of the one a notification opens.
+- **Opening one** shows its page, whatever page the app was left on; Back then leads to the run list. A test alarm leaves the page as it is.
 - **Tracking notification:** shows the same text line plus the run label, with Open map and **Stop watching** (turns the run's Alarm switch off, §5).
   - It updates silently on each fix.
   - Android 14+ lets the user clear it (swipe, Clear all). It comes back at once and watching goes on, so clearing the other notifications never turns the alarm off. Only Stop watching and the Alarm switch stop watching.
