@@ -2,6 +2,13 @@
 
 What changed in each version. Each section is the text of that version's [release](https://github.com/anderewrey/bus-tracker/releases).
 
+## Since last release
+
+### Improved
+
+- A run's page shows the main zone first, then the heads-up zone. You can add a heads-up zone once the run has a main zone.
+- What ends watching: a change made while a run is watched counts from the next time watching starts.
+
 ## 0.23
 
 **Bus Tracker watches your child's school bus and rings when it gets close.** This is the first public version.

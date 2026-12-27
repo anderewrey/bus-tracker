@@ -113,9 +113,10 @@ tested; the new versionCode makes the phone take it as an update. Next builds ar
 section is the text of its GitHub release, so it says what changed in the app,
 not how it was done.
 
-- The commit that makes a visible change also adds its line under the **next** version's heading
-  (`## 0.24`), which the first such commit creates. Use the headings **New**, **Improved** and
-  **Fixed**, only those needed.
+- The commit that makes a visible change also adds its line under `## Since last release`,
+  which the first such commit creates. Before a release, a commit renames it to the new version
+  (`## 0.24`), and the build to promote is made from that commit or a later one. Use the headings
+  **New**, **Improved** and **Fixed**, only those needed.
 - Run workflow takes the section from the commit it promotes (`scripts/release-notes.sh`), so a
   correction to the text needs a new build, or an edit of the release on GitHub.
 - One paragraph or list item is one line in the file: GitHub keeps line breaks in release notes.
