@@ -92,6 +92,21 @@ android {
         }
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            // Robolectric downloads Android itself: from the same place as settings.gradle.kts.
+            all {
+                it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+                // Robolectric loads the app's classes itself: JaCoCo leaves such classes out by default.
+                it.extensions.configure<JacocoTaskExtension> {
+                    isIncludeNoLocationClasses = true
+                    excludes = listOf("jdk.internal.*")
+                }
+            }
+        }
+    }
+
     buildFeatures {
         compose = true
     }
@@ -116,4 +131,9 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
     testImplementation("com.squareup.okhttp3:mockwebserver3:5.5.1")
+    // A simulated Android for the notifications and the screens (DESIGN.md §8, Tests).
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation(platform("androidx.compose:compose-bom:2026.09.00"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
