@@ -374,6 +374,7 @@ There is no decoration: no coloured icon, no map snapshot, nothing beyond what t
   - Android 13+ asks through a listener; Android 10 to 12's blocking call runs on a background thread, never the main one.
   - **Test geocoder** (Debug screen): looks up a point (filled in with the last bus position) and lists the 10 candidates (`featureName`, `thoroughfare`, `subThoroughfare`, first address line, position and distance) and the street text the app would show. On the screen only, never in the Log.
 - **Buttons:** Open map and **Silence** (stops the sound only).
+- Known gap: when the app was left on Settings, Debug, Schools & zones, a school's page or Watching days, that page stays in front of the one a notification opens.
 - **Tracking notification:** shows the same text line plus the run label, with Open map and **Stop watching** (turns the run's Alarm switch off, §5).
   - It updates silently on each fix.
   - Android 14+ lets the user clear it (swipe, Clear all). It comes back at once and watching goes on, so clearing the other notifications never turns the alarm off. Only Stop watching and the Alarm switch stop watching.
@@ -430,6 +431,7 @@ The app acts on what BusPlanner notices say, not only shows them. The newest not
 - **The portal** (`portal/`): the app's own client talks to `FakePortal`, a made-up BusPlanner on the computer running the tests, for the login, the bus position, a lost session, and a rescan up to the saved runs.
 - **Notices** (`NoticesOfTheDayTest`) and **failed checks** (`CheckHealthTest`): one reading or check after the other, and what the app does at each.
 - **A simulated phone** (`phone/`, with Robolectric), on the oldest Android the app accepts and on a recent one: the notifications as Android gets them (ringing or sounding once, Silence, a tap, a swipe) and the app's own screens, tapped like a user would.
+- **From page to page** (`NavigationTest`): the whole app on the simulated phone, with empty maps: what each link and notification opens, and where Back leads.
 - **Whole mornings** (`SchoolMorningTest`), on the simulated phone with `FakePortal`: the app starts watching by itself, follows the bus, rings and stops, also when nobody answers, the session is lost, the bus is late or the user stops watching.
 - **Two buses** (`TwoBusesTest`): two children on two buses, watched at the same time; what happens to one run leaves the other alone.
 - **Trip replay workflow:** runs the trips on every push and shows the result on the run's page. CI runs them too.
@@ -464,6 +466,7 @@ The app acts on what BusPlanner notices say, not only shows them. The newest not
 - **One word, "watching":** `Not watching`, `Watching until 8:08 AM`, "Watching period", "End of watching", "watching didn't start", the notification channel "Watching". The code names that mirror these labels follow (`WatchingDaysScreen`, `ACTION_STOP_WATCHING`, `WATCHING_CHANNEL`, whose channel id stays `tracking` since Android keeps channels by id); the Log, `MonitorService` and the rest of the internals say "monitoring".
 - **Stop watching** on the tracking notification; **Test alarm** for the alarm's test buttons (Debug, Settings, run page); **Reload from BusPlanner** for the rescan (one-way: "sync" would say both ways), on the BusPlanner page (§5.2.1); **Watching days** for the days views, so only the global switch is called "Automatic start".
 - **"›" on every card or row that opens something:** the run cards (they open the map), the Automatic start card, the rows of the overview and Settings' Debug row. **The run list's header:** the title "Bus runs", then "BusPlanner › · Schools & zones › · Settings ›" on the line under it, so the three fit on a phone.
+- Known gap: turning the phone goes back to the run list.
 - **A run's own Watching days on its card** when they aren't the usual Mon–Fri ("Mon, Wed, Fri"); none shown for Mon–Fri, and "No days set" beside the bell when there are none. The three levels: Automatic start for every run (holidays), each run's Watching days for its own needs (afternoons only, a parent who takes some days), the bell for a one-off exception (Artboard 1.5).
 - **Back** leaves a view; the zone editor keeps **Cancel**, as it drops a drawing.
 - **The map's header shows the watching status** ("Watching until 8:08 AM", "Rang 7:31 AM · watching"), like the card.

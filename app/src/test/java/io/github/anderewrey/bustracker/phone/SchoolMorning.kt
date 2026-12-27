@@ -17,6 +17,7 @@ import io.github.anderewrey.bustracker.data.SchoolFix
 import io.github.anderewrey.bustracker.data.SchoolStore
 import io.github.anderewrey.bustracker.data.Store
 import io.github.anderewrey.bustracker.data.Zone
+import io.github.anderewrey.bustracker.data.ZoneRole
 import io.github.anderewrey.bustracker.data.ZoneStore
 import io.github.anderewrey.bustracker.monitor.MonitorService
 import io.github.anderewrey.bustracker.monitor.Scheduler
@@ -52,6 +53,9 @@ import java.util.Enumeration
 import java.util.Locale
 import java.util.TimeZone
 import javax.crypto.spec.SecretKeySpec
+
+/** Around the stop of the made-up runs. */
+internal val home = Zone("home", "Home zone", ZoneRole.MAIN, listOf(44.7365 to -63.3065, 44.7393 to -63.3065, 44.7393 to -63.3028, 44.7365 to -63.3028))
 
 /** The sound goes on until the user answers. */
 internal val Notification.rings get() = flags and Notification.FLAG_INSISTENT != 0

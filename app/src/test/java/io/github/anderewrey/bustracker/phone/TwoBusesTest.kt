@@ -5,8 +5,6 @@ package io.github.anderewrey.bustracker.phone
 
 import io.github.anderewrey.bustracker.data.Run
 import io.github.anderewrey.bustracker.data.SchoolFix
-import io.github.anderewrey.bustracker.data.Zone
-import io.github.anderewrey.bustracker.data.ZoneRole
 import io.github.anderewrey.bustracker.net.Student
 import io.github.anderewrey.bustracker.portal.FakePortal
 import org.junit.Assert.assertEquals
@@ -30,7 +28,6 @@ class TwoBusesTest {
     private val b101 = run("B101", "7:33 AM")
     /** Watched from 7:33 to 8:33. */
     private val b102 = run("B102", "8:03 AM")
-    private val home = Zone("home", "Home zone", ZoneRole.MAIN, listOf(44.7365 to -63.3065, 44.7393 to -63.3065, 44.7393 to -63.3028, 44.7365 to -63.3028))
 
     private val onItsWay = 44.7388 to -63.3168
     private val atTheStop = 44.7384 to -63.3055

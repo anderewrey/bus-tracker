@@ -37,6 +37,11 @@ Only the maps, the sound really heard and what the phone's maker adds are left t
 - Wait with `waitForIdle()`, never with a delay.
 - Each test starts from an empty app and doesn't depend on another one.
 
+**From page to page**
+- A new page or link gets its line in `NavigationTest`, along with Artboard 0.1.
+- A test marked "Known gap" describes what the app does today, not what is wanted. Fixing the gap
+  changes the test.
+
 **A whole morning**
 - For what only shows when everything works together, from the automatic start to the end. A single
   decision is tested on its own instead: it is faster and says better what broke.
@@ -45,7 +50,8 @@ Only the maps, the sound really heard and what the phone's maker adds are left t
   when the tests run.
 
 **What they don't do**
-- No screen with a map: it needs a real display. Test what the map's buttons save instead.
+- No drawing on a map: it needs a real display. The page around it opens with an empty map; test what
+  its buttons save.
 - No request to a real server.
 - No screenshots to compare: every small change of look would break them.
 
