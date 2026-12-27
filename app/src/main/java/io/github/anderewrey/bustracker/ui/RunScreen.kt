@@ -194,32 +194,7 @@ fun RunScreen(run: Run, onBack: () -> Unit, onChanges: () -> Unit) {
             style = MaterialTheme.typography.bodySmall,
         )
 
-        // In the order the bus meets them: the heads-up zone, then the main zone (DESIGN.md §6.1).
-        Section("Heads-up zone")
-        Text(
-            headsUp?.let { "${it.name}: a sound once when the bus enters it." } ?: "None: no heads-up.",
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        headsUp?.let { z ->
-            val others = runs.filter { (it.headsUpZone == z.id || it.mainZone == z.id) && it.key != run.key }
-            if (others.isNotEmpty()) Text("Also used by ${others.joinToString { it.key }}", style = MaterialTheme.typography.bodySmall)
-        }
-        ZoneButtons(
-            zone = headsUp, choices = allZones.filter { it.id != headsUp?.id && it.id != main?.id }, testLabel = "Test sound",
-            onDraw = { openEditor(it, true) }, onSet = { Session.setHeadsUpZone(context, run.key, it); notice = null }, onTest = { testHeadsUp(context) },
-        )
-        if (headsUp != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = run.alarmAfterHeadsUp, onCheckedChange = { Session.setAlarmAfterHeadsUp(context, run.key, it) })
-                Text("Alarm only after the heads-up")
-            }
-            Text(
-                if (run.alarmAfterHeadsUp) "The main zone rings only once the bus came through ${headsUp.name}. If no position falls in it, the alarm doesn't ring: draw it 500 m long or more."
-                else "The main zone rings whether or not the bus came through ${headsUp.name}.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-
+        // The main zone first: it is the alarm. A heads-up zone is added only once there is one (DESIGN.md §5.1).
         Section("Main zone")
         Text(
             main?.let { "${it.name}: the alarm rings when the bus enters it." } ?: "None: no alarm for this run.",
@@ -234,6 +209,32 @@ fun RunScreen(run: Run, onBack: () -> Unit, onChanges: () -> Unit) {
             zone = main, choices = allZones.filter { it.id != main?.id && it.id != headsUp?.id }, testLabel = "Test alarm",
             onDraw = { openEditor(it, false) }, onSet = { Session.setMainZone(context, run.key, it); notice = null }, onTest = { testRing(context) },
         )
+
+        Section("Heads-up zone")
+        Text(
+            headsUp?.let { "${it.name}: a sound once when the bus enters it." } ?: "None: no heads-up.",
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        headsUp?.let { z ->
+            val others = runs.filter { (it.headsUpZone == z.id || it.mainZone == z.id) && it.key != run.key }
+            if (others.isNotEmpty()) Text("Also used by ${others.joinToString { it.key }}", style = MaterialTheme.typography.bodySmall)
+        }
+        if (main == null) Text("Set a main zone first.", style = MaterialTheme.typography.bodySmall)
+        ZoneButtons(
+            zone = headsUp, choices = allZones.filter { it.id != headsUp?.id && it.id != main?.id }, testLabel = "Test sound", canAdd = main != null,
+            onDraw = { openEditor(it, true) }, onSet = { Session.setHeadsUpZone(context, run.key, it); notice = null }, onTest = { testHeadsUp(context) },
+        )
+        if (headsUp != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = run.alarmAfterHeadsUp, onCheckedChange = { Session.setAlarmAfterHeadsUp(context, run.key, it) })
+                Text("Alarm only after the heads-up")
+            }
+            Text(
+                if (run.alarmAfterHeadsUp) "The main zone rings only once the bus came through ${headsUp.name}. If no position falls in it, the alarm doesn't ring: draw it 500 m long or more."
+                else "The main zone rings whether or not the bus came through ${headsUp.name}.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
 
         Section("End of watching")
         Text("Watching ends by itself when:", style = MaterialTheme.typography.bodyMedium)
@@ -315,15 +316,15 @@ private fun Info(label: String, value: String) {
  */
 @Composable
 private fun ZoneButtons(
-    zone: Zone?, choices: List<Zone>, testLabel: String,
+    zone: Zone?, choices: List<Zone>, testLabel: String, canAdd: Boolean = true,
     onDraw: (Zone?) -> Unit, onSet: (String?) -> Unit, onTest: () -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { onDraw(null) }) { Text("Draw new") }
+        OutlinedButton(enabled = canAdd, onClick = { onDraw(null) }) { Text("Draw new") }
         if (zone != null) OutlinedButton(onClick = { onDraw(zone) }) { Text("Edit") }
         if (choices.isNotEmpty()) Box {
             var open by remember { mutableStateOf(false) }
-            OutlinedButton(onClick = { open = true }) { Text("Choose") }
+            OutlinedButton(enabled = canAdd, onClick = { open = true }) { Text("Choose") }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 choices.forEach { z ->
                     DropdownMenuItem(text = { Text(z.name) }, onClick = {

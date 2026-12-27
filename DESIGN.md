@@ -208,8 +208,8 @@ Everything about one run, on one page. **Run setup ›** on the run's map opens 
    - **Stop change waiting:** only while a stop change or replaced bus waits for an answer on the Changes screen, a red line "Stop changed: choose a configuration ›" opens it. Once answered, keep or new, nothing shows.
 2. **Watching period:** the result ("7:03–8:03 AM"), then − and + buttons by 5 minutes for "before" and "after" the planned time, each 0 to 120, at least 10 minutes in all. A "Default: 30 min before and after" button shows when they differ. The period never crosses midnight. A change applies at once, also while the run is watched (its end moves, plus any BusPlanner delay), and the Alarm switch's choices about today's period follow it (a period switched off stays off). A run with no planned time can't be watched by itself.
 3. **Watching days:** one checkbox per weekday (default Monday to Friday), then "Next automatic start: …", or "Automatic start is off … for all runs" while the global switch is off.
-4. **Heads-up zone:** the zone's name ("a sound once when the bus enters it") or "None: no heads-up", "Also used by …" when other runs use it, and the buttons **Draw new**, **Edit**, **Choose** (a zone drawn for another run), **Remove** and **Test sound**. Under it, the **Alarm only after the heads-up** checkbox (§6.1).
-5. **Main zone:** the zone's name ("the alarm rings when the bus enters it") or "None: no alarm for this run", "Also used by …", and the same buttons with **Test alarm**.
+4. **Main zone:** the zone's name ("the alarm rings when the bus enters it") or "None: no alarm for this run", "Also used by …", and the buttons **Draw new**, **Edit**, **Choose** (a zone drawn for another run), **Remove** and **Test alarm**.
+5. **Heads-up zone:** the zone's name ("a sound once when the bus enters it") or "None: no heads-up", "Also used by …" when other runs use it, and the buttons **Draw new**, **Edit**, **Choose** (a zone drawn for another run), **Remove** and **Test sound**. Under it, the **Alarm only after the heads-up** checkbox (§6.1). Without a main zone, **Draw new** and **Choose** are off and the page says "Set a main zone first."
 6. **End of watching:** one choice, as radio buttons.
    - **Bus parked at the school** (default for a pickup run), as defined in §5.
    - **Bus leaves a zone** (default for a dropoff run).
@@ -218,7 +218,7 @@ Everything about one run, on one page. **Run setup ›** on the run's map opens 
 
    "Leaves" and "enters" are about the main zone unless another zone is picked under them ("Zone: …"). "Enters" only counts once the bus was seen outside the zone in this period, like the school rule, so a bus already inside at the start doesn't end it. A zone rule with no zone, or the school rule with the school's position unknown, ends nothing: only the period's end and the switch do (the page says so in small print). The Alarm switch and the period's end always apply, whatever is chosen. A change made while the run is watched counts from the next time watching starts.
 
-The zones are in the order the bus meets them: heads-up first, then main.
+The main zone comes first: it is the alarm. A heads-up only prepares for it, so it is added only once there is a main zone. One already there stays when the main zone is removed.
 
 **Example (B101):**
 
@@ -296,13 +296,13 @@ At the top, in red: stop changes waiting ("Stop changed: choose a configuration 
 
 Artboard 1.6 · Heads-up zone.
 
-- A run has at most one **heads-up zone** and one **main zone** (`Run.headsUpZone`, `Run.mainZone`). Both are optional.
+- A run has at most one **heads-up zone** and one **main zone** (`Run.headsUpZone`, `Run.mainZone`). Both are optional, but the run's page adds a heads-up zone only once there is a main zone (§5.1).
 - Each zone fires at most once per run per watching period. Turning the Alarm switch off and on lets both fire again.
 - "Inside" uses ray-casting point-in-polygon on lat/lon.
 - Each fix is tested independently. Because fixes are 200–450 m apart, a zone should be at least about 500 m long along the route.
 
 **The heads-up zone**
-- Drawn, edited, chosen or removed on the run's page like the main zone, in its own section above it. Drawing it shows the main zone faintly. It can serve several runs through Choose; a new heads-up zone is never given to other runs by itself (only a new main zone is).
+- Drawn, edited, chosen or removed on the run's page like the main zone, in its own section under it. Drawing it shows the main zone faintly. It can serve several runs through Choose; a new heads-up zone is never given to other runs by itself (only a new main zone is).
 - **It sounds once:** when a check sees the bus inside it after a check outside (or at the first check), a notification "B101 entered That Street zone", with no text under it (being in the zone is the news), on its own channel (Heads-up zone: its sound and vibration in Settings, Test sound on the run's page), without the insistent flag. It sits beside the run's own notification; opening it opens the app on the run. It goes away when the main zone's alarm rings, which takes over, or when watching ends for any reason. The card says "Heads-up 7:24 AM · watching" until the alarm rings. Logged as "bus entered heads-up zone …, sounding once".
 
 **The main zone** rings the alarm when a check sees the bus inside it (§7.2).
