@@ -101,19 +101,9 @@ data class Run(
     val periodRange: String
         get() = if (planned == null) "" else clockRange(start!!, end!!)
 
-    /** e.g. "watching 7:03–8:03 AM"; empty when the planned time is unknown. */
-    val periodLine: String
-        get() = if (planned == null) "" else "watching $periodRange"
-
     /** The whole stop on one line, e.g. "B101 · Pickup 7:33 AM · 12 THIS ST". */
     val stopLine: String
         get() = listOf(bus, plannedLine, address).filter { it.isNotBlank() }.joinToString(" · ")
-
-    fun isInPeriod(now: LocalTime): Boolean {
-        val s = start ?: return false
-        val e = end ?: return false
-        return !now.isBefore(s) && now.isBefore(e)
-    }
 
     fun toJson(): JSONObject = JSONObject()
         .put("key", key).put("bus", bus).put("stopType", stopType).put("time", time)

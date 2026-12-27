@@ -36,7 +36,6 @@ import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.anderewrey.bustracker.data.AppSettings
 import io.github.anderewrey.bustracker.isTestBuild
-import io.github.anderewrey.bustracker.data.Store
 import io.github.anderewrey.bustracker.monitor.Ringing
 import io.github.anderewrey.bustracker.monitor.channelId
 import io.github.anderewrey.bustracker.monitor.remakeChannel

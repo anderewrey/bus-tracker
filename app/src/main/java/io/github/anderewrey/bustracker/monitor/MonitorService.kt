@@ -27,7 +27,6 @@ import io.github.anderewrey.bustracker.data.periodOn
 import io.github.anderewrey.bustracker.net.BusAlert
 import io.github.anderewrey.bustracker.net.LoginFailed
 import io.github.anderewrey.bustracker.net.delayMinutes
-import io.github.anderewrey.bustracker.net.fetchBusAlerts
 import io.github.anderewrey.bustracker.net.runNotice
 import io.github.anderewrey.bustracker.net.seenNotices
 import kotlinx.coroutines.CoroutineScope
@@ -38,10 +37,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
-import java.time.LocalTime
 
 const val EXTRA_RUN = "run"
 /** On the intent that opens the app from a ringing main-zone alarm: opening it silences it. */
@@ -74,6 +71,19 @@ internal fun openAppIntent(context: Context, requestCode: Int, extras: Intent.()
         Intent(context, MainActivity::class.java).apply(extras).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
+
+/** A bus alert: it sounds once, and a tap opens the app where [extras] say. */
+internal fun postBusAlert(context: Context, id: Int, title: String, text: String, extras: Intent.() -> Unit = {}) {
+    val n = Notification.Builder(context, BUS_ALERT_CHANNEL)
+        .setSmallIcon(R.drawable.ic_bus)
+        .setContentTitle(title)
+        .setContentText(text)
+        .setStyle(Notification.BigTextStyle().bigText(text))
+        .setContentIntent(openAppIntent(context, id, extras))
+        .setAutoCancel(true)
+        .build()
+    context.getSystemService(NotificationManager::class.java).notify(id, n)
+}
 
 /** Asks the service to act on [key]'s notification (Silence, or the notification cleared by the user). */
 private fun serviceIntent(context: Context, action: String, key: String): PendingIntent =
@@ -152,7 +162,7 @@ fun testRing(context: Context) {
 /** Posts a test BusPlanner notice, so its sound can be checked too. */
 fun testNotice(context: Context) {
     ensureChannels(context)
-    val alert = BusAlert("B101 (test)", "Delayed 15 minutes from original time", "This is how a BusPlanner notice sounds.", "", "", 0L, "", "")
+    val alert = BusAlert("B101 (test)", "Delayed 15 minutes from original time", "This is how a BusPlanner notice sounds.", "", 0L)
     context.getSystemService(NotificationManager::class.java).notify(noticeId("test"), noticeAlert(context, "test", alert))
     AppLog.log("test notice posted")
 }
@@ -173,7 +183,7 @@ private fun rescanIfDue(context: Context) {
     rescanning = true
     rescanScope.launch {
         try {
-            val found = Session.scan(context, "daily").changes
+            val found = Session.scan(context, "daily")
             if (found.isNotEmpty()) notifyChanges(context, found)
         } catch (e: Exception) {
             AppLog.log("daily rescan failed: ${e.message ?: e.javaClass.simpleName}")
@@ -184,17 +194,8 @@ private fun rescanIfDue(context: Context) {
 }
 
 private fun notifyChanges(context: Context, found: List<RunChange>) {
-    val open = openAppIntent(context, CHANGES_ID) { putExtra(EXTRA_SCREEN, SCREEN_CHANGES) }
     val text = if (found.size == 1) "${found[0].title}: see what changed" else "${found.size} runs changed: ${found.joinToString { it.title }}"
-    val n = Notification.Builder(context, BUS_ALERT_CHANNEL)
-        .setSmallIcon(R.drawable.ic_bus)
-        .setContentTitle("Bus schedule changed")
-        .setContentText(text)
-        .setStyle(Notification.BigTextStyle().bigText(text))
-        .setContentIntent(open)
-        .setAutoCancel(true)
-        .build()
-    context.getSystemService(NotificationManager::class.java).notify(CHANGES_ID, n)
+    postBusAlert(context, CHANGES_ID, "Bus schedule changed", text) { putExtra(EXTRA_SCREEN, SCREEN_CHANGES) }
     AppLog.log("schedule change notification posted")
 }
 
@@ -491,13 +492,7 @@ class MonitorService : Service() {
     private suspend fun checkNotices() {
         val runs = watchers.keys.mapNotNull { runOf(it) }
         if (runs.isEmpty()) return
-        val portal = Store(this).portal ?: return
-        val all = try {
-            withContext(Dispatchers.IO) { fetchBusAlerts(portal) }
-        } catch (e: Exception) {
-            AppLog.log("bus alerts: error ${e.message ?: e.javaClass.simpleName}")
-            return
-        }
+        val all = Session.fetchNotices(this) ?: return
         val ids = all.map { it.id }.toSet()
         if (ids != lastNotices) {
             lastNotices = ids
@@ -540,16 +535,7 @@ class MonitorService : Service() {
         if (r.busLat != null) return
         AppLog.log("${run.key}: no vehicle at monitoring start, warning posted")
         // A tap opens the app on the run list, where the run's card says "No vehicle".
-        val open = openAppIntent(this, run.key.hashCode() + 2)
-        val n = Notification.Builder(this, BUS_ALERT_CHANNEL)
-            .setSmallIcon(R.drawable.ic_bus)
-            .setContentTitle("${run.bus}: BusPlanner reports no vehicle")
-            .setContentText(message)
-            .setStyle(Notification.BigTextStyle().bigText(message))
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        getSystemService(NotificationManager::class.java).notify(run.key.hashCode() + 2, n)
+        postBusAlert(this, run.key.hashCode() + 2, "${run.bus}: BusPlanner reports no vehicle", message)
     }
 
     private suspend fun read(run: Run, refreshButton: Boolean): RunStatus = try {

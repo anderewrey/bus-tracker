@@ -5,8 +5,6 @@ package io.github.anderewrey.bustracker.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
@@ -80,7 +78,7 @@ fun BusPlannerScreen(onBack: () -> Unit, onShowChanges: () -> Unit, onLogout: ()
             message = null
             scope.launch {
                 try {
-                    val found = Session.scan(context).changes
+                    val found = Session.scan(context)
                     Session.refreshNotices(context)
                     failed = false
                     message = if (found.isEmpty()) "No change" else "${found.size} change(s) found"

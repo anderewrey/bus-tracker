@@ -80,6 +80,7 @@ tested one to an official version: see [docs/RELEASING.md](docs/RELEASING.md).
 - [docs/PROTOCOL.md](docs/PROTOCOL.md): the BusPlanner portal's pages and requests, as the app
   uses them.
 - [docs/RELEASING.md](docs/RELEASING.md): versions, signing, GitHub Actions and releases.
+- [docs/TESTING.md](docs/TESTING.md): how to write a test and where it goes.
 - [docs/ux/](docs/ux/README.md): sketches of the screens and flows.
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version.
 - [ROADMAP.md](ROADMAP.md): what comes next.

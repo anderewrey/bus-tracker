@@ -78,8 +78,6 @@ import io.github.anderewrey.bustracker.ui.WatchingDaysScreen
 import io.github.anderewrey.bustracker.ui.BusPlannerScreen
 import io.github.anderewrey.bustracker.ui.AutoStartRow
 import io.github.anderewrey.bustracker.monitor.Scheduler
-import androidx.compose.material3.FilledTonalButton
-import java.time.LocalDate
 import androidx.compose.material3.CardDefaults
 import androidx.compose.ui.Alignment
 import io.github.anderewrey.bustracker.monitor.ensureChannels

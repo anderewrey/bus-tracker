@@ -5,15 +5,12 @@ package io.github.anderewrey.bustracker.monitor
 
 import io.github.anderewrey.bustracker.data.dayClock
 import android.app.AlarmManager
-import android.app.Notification
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import io.github.anderewrey.bustracker.AppLog
-import io.github.anderewrey.bustracker.R
 import io.github.anderewrey.bustracker.Session
 import io.github.anderewrey.bustracker.data.Store
 import io.github.anderewrey.bustracker.data.autoText
@@ -108,15 +105,7 @@ class StartAlarmReceiver : BroadcastReceiver() {
     /** Asks the user to start it, since Android didn't let the app do it. */
     private fun notStarted(context: Context, key: String) {
         ensureChannels(context)
-        val open = openAppIntent(context, key.hashCode() + 4)
-        val n = Notification.Builder(context, BUS_ALERT_CHANNEL)
-            .setSmallIcon(R.drawable.ic_bus)
-            .setContentTitle("$key: watching didn't start")
-            .setContentText("Tap to open the app: it starts it.")
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        context.getSystemService(NotificationManager::class.java).notify(key.hashCode() + 4, n)
+        postBusAlert(context, key.hashCode() + 4, "$key: watching didn't start", "Tap to open the app: it starts it.")
     }
 }
 
