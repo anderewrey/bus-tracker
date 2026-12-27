@@ -26,11 +26,10 @@ import java.time.LocalDate
 import io.github.anderewrey.bustracker.data.periodOn
 import io.github.anderewrey.bustracker.net.BusAlert
 import io.github.anderewrey.bustracker.net.LoginFailed
-import io.github.anderewrey.bustracker.net.alertsFor
 import io.github.anderewrey.bustracker.net.delayMinutes
 import io.github.anderewrey.bustracker.net.fetchBusAlerts
-import io.github.anderewrey.bustracker.net.latestFor
-import io.github.anderewrey.bustracker.net.sameHalfDay
+import io.github.anderewrey.bustracker.net.runNotice
+import io.github.anderewrey.bustracker.net.seenNotices
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -487,7 +486,7 @@ class MonitorService : Service() {
 
     /**
      * BusPlanner's transportation alerts, once per round of checks: each new notice about a
-     * monitored bus rings once. A failure is only logged; monitoring goes on.
+     * monitored bus sounds once. A failure is only logged; monitoring goes on.
      */
     private suspend fun checkNotices() {
         val runs = watchers.keys.mapNotNull { runOf(it) }
@@ -508,20 +507,13 @@ class MonitorService : Service() {
         val seen = store.seenNotices
         val on = AppSettings(this).busNotices
         for (run in runs) {
-            // Only the bus's newest notice counts; older ones were replaced by it and never sound.
-            val newest = latestFor(all, run.bus)
-            // A morning notice still listed in the afternoon isn't about the afternoon run.
-            val latest = newest?.takeIf { sameHalfDay(it, run.planned) }
-            if (newest != null && latest == null && newest.id !in seen) {
-                AppLog.log("${run.key}: BusPlanner notice \"${newest.action}\" posted ${newest.created} is about the other half-day, ignored")
-            }
+            val notice = runNotice(all, run, seen)
+            notice.leftOut.forEach { AppLog.log("${run.key}: BusPlanner $it") }
+            val latest = notice.current
             Session.setNotice(run.key, latest)
             if (latest == null) continue
             applyDelay(run, latest)
-            alertsFor(all, run.bus).filter { it.id !in seen && it.id != latest.id }.forEach {
-                AppLog.log("${run.key}: BusPlanner notice \"${it.action}\" posted ${it.created} replaced by the one posted ${latest.created}, not sounded")
-            }
-            if (latest.id in seen) continue
+            if (!notice.isNew) continue
             if (!on) {
                 AppLog.log("${run.key}: BusPlanner notice \"${latest.action}\" not sounded (turned off in Settings)")
                 continue
@@ -530,8 +522,7 @@ class MonitorService : Service() {
             // One notification per run: a newer notice takes the older one's place in the shade.
             getSystemService(NotificationManager::class.java).notify(noticeId(run.key), noticeAlert(this, run.key, latest))
         }
-        // Only what the page still lists: the list starts empty again each day.
-        store.seenNotices = seen.intersect(ids) + runs.flatMap { alertsFor(all, it.bus) }.map { it.id }
+        store.seenNotices = seenNotices(seen, all, runs)
     }
 
     /** A "Delayed N minutes" notice moves the end of watching (DESIGN.md §7.3). */

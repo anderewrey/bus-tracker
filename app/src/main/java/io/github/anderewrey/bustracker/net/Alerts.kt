@@ -3,6 +3,7 @@
 
 package io.github.anderewrey.bustracker.net
 
+import io.github.anderewrey.bustracker.data.Run
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -92,6 +93,35 @@ fun sameHalfDay(alert: BusAlert, planned: LocalTime?, zone: ZoneId = ZoneId.syst
     val posted = Instant.ofEpochMilli(ms).atZone(zone).toLocalTime()
     return (posted.hour < 12) == (planned.hour < 12)
 }
+
+/**
+ * The notice that counts for [run] today: its bus's newest one, unless it is about the other
+ * half-day (a morning notice still listed in the afternoon isn't about the afternoon run).
+ */
+fun currentNotice(alerts: List<BusAlert>, run: Run, zone: ZoneId = ZoneId.systemDefault()): BusAlert? =
+    latestFor(alerts, run.bus)?.takeIf { sameHalfDay(it, run.planned, zone) }
+
+/**
+ * What one reading of the notices means for a watched run: the one that counts, whether it
+ * [isNew] and so sounds, and why the other new ones don't ([leftOut], for the log).
+ */
+class RunNotice(val current: BusAlert?, val isNew: Boolean, val leftOut: List<String>)
+
+/** [seen]: the ids of the notices already read ([seenNotices]). */
+fun runNotice(alerts: List<BusAlert>, run: Run, seen: Set<String>, zone: ZoneId = ZoneId.systemDefault()): RunNotice {
+    val current = currentNotice(alerts, run, zone)
+    val new = alertsFor(alerts, run.bus).filter { it.id !in seen }
+    val why = if (current != null) "replaced by the one posted ${current.created}, not sounded" else "is about the other half-day, ignored"
+    return RunNotice(
+        current,
+        isNew = current != null && current.id !in seen,
+        leftOut = new.filter { it.id != current?.id }.map { "notice \"${it.action}\" posted ${it.created} $why" },
+    )
+}
+
+/** The notices read once [runs] had theirs. Only what the page still lists: it starts empty again each day. */
+fun seenNotices(seen: Set<String>, alerts: List<BusAlert>, runs: List<Run>): Set<String> =
+    seen.intersect(alerts.map { it.id }.toSet()) + runs.flatMap { alertsFor(alerts, it.bus) }.map { it.id }
 
 private val alertsHttp =OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build()
 

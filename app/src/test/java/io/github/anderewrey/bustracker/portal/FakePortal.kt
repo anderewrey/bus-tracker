@@ -1,0 +1,110 @@
+// SPDX-FileCopyrightText: 2026 anderewrey
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package io.github.anderewrey.bustracker.portal
+
+import io.github.anderewrey.bustracker.net.BUS_FIELD
+import io.github.anderewrey.bustracker.net.BusPlannerClient
+import io.github.anderewrey.bustracker.net.INFO_PAGE
+import io.github.anderewrey.bustracker.net.LOGIN
+import io.github.anderewrey.bustracker.net.LOGIN_PASSWORD
+import io.github.anderewrey.bustracker.net.LOGIN_USER
+import io.github.anderewrey.bustracker.net.MAP_REFRESH
+import io.github.anderewrey.bustracker.net.PAGE
+import io.github.anderewrey.bustracker.net.POSITION_FIELD
+import io.github.anderewrey.bustracker.net.STUDENTS_DDL
+import io.github.anderewrey.bustracker.net.StopRow
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.rules.ExternalResource
+import java.net.URLDecoder
+
+/**
+ * A made-up BusPlanner portal on this computer, answering like the real one (docs/PROTOCOL.md):
+ * its login, the bus position and one child's stops. Tests change what it holds, then let the
+ * app's own client talk to it.
+ */
+class FakePortal : ExternalResource() {
+    private val server = MockWebServer()
+    /** The app's own client, on this portal. */
+    val client by lazy { BusPlannerClient(server.url("/").toString().trimEnd('/')) }
+
+    fun login() = client.login(USER, PASSWORD)
+
+    /** Where the bus is, and when the portal last heard from it. */
+    var bus = 44.7384 to -63.3055
+    var updated = "7:24:30 AM"
+    var stops: List<StopRow> = emptyList()
+    /** The next Refresh gets an answer with no update in it. */
+    var refreshIsEmpty = false
+
+    /** How many times a login was accepted. */
+    var logins = 0
+        private set
+    private var session: String? = null
+
+    /** The server forgets the login. */
+    fun dropSession() {
+        session = null
+    }
+
+    override fun before() {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = answer(request)
+        }
+        server.start()
+    }
+
+    override fun after() = server.close()
+
+    private fun answer(request: RecordedRequest): MockResponse {
+        val path = request.target.substringBefore('?')
+        val form = request.body?.utf8().orEmpty().split('&').filter { '=' in it }
+            .associate { URLDecoder.decode(it.substringBefore('='), "UTF-8") to URLDecoder.decode(it.substringAfter('='), "UTF-8") }
+        val loggedIn = session != null && ".ASPXAUTH=$session" in request.headers["Cookie"].orEmpty()
+        return when {
+            path == LOGIN.substringBefore('?') -> if (request.method == "POST") login(form) else page("""<input name="$LOGIN_USER"><input name="$LOGIN_PASSWORD">""")
+            !loggedIn -> redirect(LOGIN)
+            path == INFO_PAGE -> page(CHILD + stopRows())
+            path == PAGE.substringBefore('?') -> if (MAP_REFRESH in form) refresh() else page(CHILD)
+            else -> MockResponse(code = 404)
+        }
+    }
+
+    private fun login(form: Map<String, String>): MockResponse {
+        if (form[LOGIN_USER] != USER || form[LOGIN_PASSWORD] != PASSWORD) return page("The login was not accepted")
+        logins++
+        session = "login$logins"
+        return redirect(PAGE).newBuilder().addHeader("Set-Cookie", ".ASPXAUTH=$session; path=/").build()
+    }
+
+    private fun refresh(): MockResponse {
+        if (refreshIsEmpty) return page("")
+        val position = JSONArray().put(JSONObject().put("Latitude", bus.first).put("Longitude", bus.second))
+        return MockResponse(body = delta("updatePanel", "Map", "<label>$updated</label><label>$updated</label>") + delta("hiddenField", BUS_FIELD, "$position"))
+    }
+
+    private fun stopRows(): String {
+        val positions = JSONArray(stops.filter { it.lat != null }.map {
+            JSONObject().put("Time", it.time).put("Description", it.location).put("Latitude", "${it.lat}").put("Longitude", "${it.lon}")
+        })
+        return "<input type=\"hidden\" name=\"$POSITION_FIELD\" value='$positions'>" + stops.withIndex().joinToString("") { (i, s) ->
+            fun label(name: String, text: String?) = "<span id=\"rpTransportation_rTransportation_${name}_$i\">${text.orEmpty()}</span>"
+            label("lblStopType", s.stopType) + label("lblArrivalValue", s.time) + label("lblDetailLocationValue", s.location) + label("RunRouteInfo", s.route)
+        }
+    }
+
+    private fun delta(kind: String, id: String, content: String) = "${content.length}|$kind|$id|$content|"
+    private fun page(content: String) = MockResponse(body = "<html><body><form>$content</form></body></html>")
+    private fun redirect(to: String) = MockResponse(code = 302).newBuilder().addHeader("Location", to).build()
+
+    companion object {
+        const val USER = "parent@example.com"
+        private const val PASSWORD = "made-up"
+        private const val CHILD = """<select name="$STUDENTS_DDL"><option selected value="child">A child</option></select>"""
+    }
+}

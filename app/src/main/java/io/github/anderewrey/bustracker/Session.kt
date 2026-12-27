@@ -31,6 +31,7 @@ import io.github.anderewrey.bustracker.data.schoolSpots
 import io.github.anderewrey.bustracker.data.SAME_STOP_M
 import io.github.anderewrey.bustracker.data.autoText
 import io.github.anderewrey.bustracker.data.daysText
+import io.github.anderewrey.bustracker.monitor.CheckHealth
 import io.github.anderewrey.bustracker.monitor.Scheduler
 import io.github.anderewrey.bustracker.monitor.SessionMarks
 import java.time.DayOfWeek
@@ -54,8 +55,7 @@ import io.github.anderewrey.bustracker.data.switchPeriod
 import io.github.anderewrey.bustracker.monitor.MonitorService
 import io.github.anderewrey.bustracker.net.BusAlert
 import io.github.anderewrey.bustracker.net.fetchBusAlerts
-import io.github.anderewrey.bustracker.net.latestFor
-import io.github.anderewrey.bustracker.net.sameHalfDay
+import io.github.anderewrey.bustracker.net.currentNotice
 import io.github.anderewrey.bustracker.net.LoginFailed
 import io.github.anderewrey.bustracker.net.Reading
 import io.github.anderewrey.bustracker.net.SessionExpired
@@ -87,15 +87,11 @@ import java.util.Locale
 /** Within this distance of a school's position (or its circle, when larger), the bus is shown as being at the school. */
 const val SCHOOL_RADIUS_M = 150.0
 
-/** An "updated" time further behind the clock than this, repeated twice, means stale data. */
-private const val STALE_S = 90L
 /** An "updated" time further behind than this is shown in red, with its age. */
 const val OLD_S = 120L
 const val WAITING_NETWORK = "Waiting for network"
 /** A request that did not reach the portal (address lookup, timeout, connection) although Android says online. */
 const val NETWORK_PROBLEM = "Network problem, retrying"
-/** Network failures in a row after which the next check loads the page again, in case it is not only the network. */
-private const val NETWORK_RELOAD_AFTER = 2
 /** With no request for this long (between periods, or Android pausing the app), log in again first. */
 private const val IDLE_MS = 5 * 60_000L
 /** A login again for suspicious data (not a certain sign) happens at most this often. */
@@ -160,13 +156,8 @@ object Session {
     private val _streetFound = MutableSharedFlow<String>(extraBufferCapacity = 16)
     /** A run whose status line just got its street, after the check that asked for it. */
     val streetFound: SharedFlow<String> = _streetFound
-    /** Runs whose last check failed or came back empty: the next check loads the page first. */
-    private val needsReload = HashSet<String>()
-    /** Network failures in a row, per run. */
-    private val networkFailures = HashMap<String, Int>()
-    /** BusPlanner's "updated" time seen by each run's last check, and how many checks in a row repeated it. */
-    private val lastUpdated = HashMap<String, String?>()
-    private val stale = HashMap<String, Int>()
+    /** How each run's last checks went. */
+    private val health = HashMap<String, CheckHealth>()
 
     private val _status = MutableStateFlow<Map<String, RunStatus>>(emptyMap())
     val status: StateFlow<Map<String, RunStatus>> = _status
@@ -241,7 +232,7 @@ object Session {
             AppLog.log("bus alerts: error ${e.message ?: e.javaClass.simpleName}")
             return
         }
-        for (run in _runs.value) setNotice(run.key, latestFor(all, run.bus)?.takeIf { sameHalfDay(it, run.planned) })
+        for (run in _runs.value) setNotice(run.key, currentNotice(all, run))
     }
 
     /**
@@ -802,47 +793,37 @@ object Session {
             setStatus(run.key, status)
             return status
         }
-        val retry = run.key in needsReload
+        val health = health.getOrPut(run.key) { CheckHealth() }
+        val retry = health.needsReload
         val status = try {
             var r = withLogin(context) { it.refresh(run.students.first().guid, reload = retry) }
             logPoll(run, r, if (refreshButton) " (refresh button)" else if (retry) " (page loaded again after a failed or empty check)" else "")
-            // Safety net: the Refresh postback should always bring a newer "updated" time. A bus
-            // with no time at all, or the same time twice while well behind the clock, is not live
-            // data: after 2 such checks, log in again and load the page (at most every 5 minutes).
-            val noTime = r.busLat != null && r.updated == null
-            val stuck = r.updated != null && r.updated == lastUpdated[run.key] && secondsBehind(r.updated) > STALE_S
-            if (!retry && (noTime || stuck)) stale[run.key] = (stale[run.key] ?: 0) + 1 else stale.remove(run.key)
+            // Safety net: the Refresh postback should always bring a newer "updated" time. Without
+            // live data, log in again and load the page (at most every 5 minutes).
+            val stale = health.isStale(r, r.updated?.let { secondsBehind(it) } ?: 0)
             val clock = SystemClock.elapsedRealtime()
-            if ((stale[run.key] ?: 0) >= 2 && (lastSoftRelogin == 0L || clock - lastSoftRelogin > SOFT_RELOGIN_MS)) {
-                stale.remove(run.key)
+            if (stale && (lastSoftRelogin == 0L || clock - lastSoftRelogin > SOFT_RELOGIN_MS)) {
+                health.renewed()
                 lastSoftRelogin = clock
-                renewLogin(if (noTime) "a bus with no update time for 2 checks" else "update time stuck for 2 checks")
+                renewLogin(if (r.updated == null) "a bus with no update time for 2 checks" else "update time stuck for 2 checks")
                 r = withLogin(context) { it.refresh(run.students.first().guid, reload = true) }
                 logPoll(run, r, " (logged in again, page loaded again)")
             }
-            lastUpdated[run.key] = r.updated
-            networkFailures.remove(run.key)
+            health.answered(r)
             logOtherStop(run, r)
-            val blank = r.busLat == null && r.stopLat == null && r.updated == null && r.bulletin == null
-            if (blank) needsReload += run.key else needsReload -= run.key
             val old = r.busLat != null && (r.updated == null || secondsBehind(r.updated) > OLD_S)
             RunStatus(r, line(context, run, r), now, old, byHand = refreshButton)
         } catch (e: LoginFailed) {
             AppLog.log("poll ${run.key}: login refused")
             throw e
         } catch (e: IOException) {
-            // Seen 2026-11-09: a few seconds of failed address lookups and timeouts while Android
-            // still said online. The portal's session is fine: the next check is the plain
-            // Refresh again, and only a second failure in a row loads the page again.
-            val failures = (networkFailures[run.key] ?: 0) + 1
-            networkFailures[run.key] = failures
+            health.networkFailed()
             AppLog.log("poll ${run.key}: network error ${e.javaClass.simpleName}: ${e.message}")
-            if (failures >= NETWORK_RELOAD_AFTER) needsReload += run.key
             RunStatus(_status.value[run.key]?.reading, NETWORK_PROBLEM, now, old = true, byHand = refreshButton, kept = true)
         } catch (e: Exception) {
             val message = e.message ?: e.javaClass.simpleName
             AppLog.log("poll ${run.key}: error $message")
-            needsReload += run.key
+            health.failed()
             RunStatus(_status.value[run.key]?.reading, "Error: $message", now, old = true, byHand = refreshButton, kept = true)
         }
         setStatus(run.key, status)
@@ -972,13 +953,10 @@ object Session {
         _notices.value = emptyMap()
         _schools.value = emptyList()
         _schoolOptions.value = emptyMap()
-        needsReload.clear()
-        networkFailures.clear()
+        health.clear()
         streetJobs.values.forEach { it.cancel() }
         streetJobs.clear()
         streets.clear()
-        lastUpdated.clear()
-        stale.clear()
         AppLog.log("logged out")
     }
 }
