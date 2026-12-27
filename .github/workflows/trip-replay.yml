@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: 2026 anderewrey
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# On every push: replays made-up bus trips through the app's watching decisions (DESIGN.md §8,
+# Tests) and shows what the app decided on the run's page, then what all the unit tests cover.
+# No secrets, no APK. CI runs these tests too.
+name: Trip replay
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history and tags for the version (git describe), as in ci.yml.
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # All the unit tests, the trips among them, and what they cover.
+      - name: Replay the trips
+        run: ./gradlew --console=plain createDebugUnitTestCoverageReport
+
+      # Also when a replay fails: what the app decided is what explains it.
+      - name: What the app decided
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo '```'
+            cat app/build/test-results/testDebugUnitTest/TEST-*.replay.*.xml \
+              | sed -n '/<system-out>/,/<\/system-out>/p' | sed 's/.*<!\[CDATA\[//; s/\]\]>.*//' | grep . \
+              || echo "No replay ran"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Coverage
+        run: python3 scripts/coverage.py | tee -a "$GITHUB_STEP_SUMMARY"

@@ -216,7 +216,7 @@ Everything about one run, on one page. **Run setup ›** on the run's map opens 
    - **Bus enters a zone.**
    - **Only at the end of the period.**
 
-   "Leaves" and "enters" are about the main zone unless another zone is picked under them ("Zone: …"). "Enters" only counts once the bus was seen outside the zone in this period, like the school rule, so a bus already inside at the start doesn't end it. A zone rule with no zone, or the school rule with the school's position unknown, ends nothing: only the period's end and the switch do (the page says so in small print). The Alarm switch and the period's end always apply, whatever is chosen. A change applies at once, also while the run is watched.
+   "Leaves" and "enters" are about the main zone unless another zone is picked under them ("Zone: …"). "Enters" only counts once the bus was seen outside the zone in this period, like the school rule, so a bus already inside at the start doesn't end it. A zone rule with no zone, or the school rule with the school's position unknown, ends nothing: only the period's end and the switch do (the page says so in small print). The Alarm switch and the period's end always apply, whatever is chosen. A change made while the run is watched counts from the next time watching starts.
 
 The zones are in the order the bus meets them: heads-up first, then main.
 
@@ -422,6 +422,14 @@ The app acts on what BusPlanner notices say, not only rings them. The newest not
 - **In the logs:** the Debug screen shows the build under its title (name, versionName, build time in UTC). Each app start writes an "app start" line with the build, the app ID, the versionCode, the build type (release or debug) and the Android version, so a log file says which build wrote it; Copy starts with the same line, and Export adds it as `bustracker-build.txt` in the zip.
 - **UI language:** English only; the text is in the code.
 - **Times on screen: 12-hour style,** like BusPlanner's ("2:51:12 PM"), in `data/Clock.kt`: "Pickup 7:33 AM", "7:03–8:03 AM" (AM or PM once when the range doesn't cross noon, "11:30 AM–12:30 PM" when it does), "checked 2:51:12 PM", "Watching until 8:33 AM", "Next automatic start: Mon Nov 16, 7:03 AM". The Log keeps 24-hour times.
+
+**Tests** (unit tests on the JVM, `app/src/test`)
+- **The decisions are apart from Android:** `monitor/Watcher.kt` decides what each check means for a watched run, and `MonitorService` applies it.
+- **Trip replays** (`replay/`): a test gives a run, its zones and a trip (one made-up position every 30 s) to the app's own `Watcher`, and compares what it decides, with the times. One test class per neighbourhood, with its trips and the zones to combine with them, drawn on the Tests page of `docs/ux`.
+- **Trip replay workflow:** runs these on every push and shows the result on the run's page. CI runs them too.
+- **Coverage:** `./gradlew createDebugUnitTestCoverageReport` (JaCoCo) shows what no test reaches. The Trip replay workflow shows it per file, without the files tied to Android (`scripts/coverage.py`). It is there to find gaps: no minimum to reach.
+- **Made-up data only:** never positions, streets or schools from a real log.
+- **Not covered:** what depends on Android itself, like the real sound and the screens.
 
 **Background work**
 - **Watching:** a foreground service runs only during watching periods, with service type `dataSync`. `location` isn't used, because the app reads the bus position from the server, not the phone's GPS.
