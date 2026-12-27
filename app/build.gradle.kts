@@ -135,5 +135,7 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation(platform("androidx.compose:compose-bom:2026.09.00"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
+    // Newer than the one ui-test-junit4 brings, which doesn't know Android 17.
+    testImplementation("androidx.test.espresso:espresso-core:3.7.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

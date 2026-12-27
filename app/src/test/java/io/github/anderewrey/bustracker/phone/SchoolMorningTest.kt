@@ -10,9 +10,6 @@ import io.github.anderewrey.bustracker.data.ZoneRole
 import io.github.anderewrey.bustracker.net.Student
 import io.github.anderewrey.bustracker.portal.FakePortal
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -42,11 +39,12 @@ class SchoolMorningTest {
 
     private val alarm = "B101 entered Home zone"
     private val tracking = "B101 AM"
+    private val nothing = emptyList<String>()
     private val late15 = "Delayed 15 minutes from original time"
     private val late30 = "Delayed 30 minutes from original time"
 
     @Before
-    fun theEveningBefore() = phone.prepare(run, listOf(home), SchoolFix("Sample School", atSchool.first, atSchool.second))
+    fun theEveningBefore() = phone.prepare(listOf(run), listOf(home), SchoolFix("Sample School", atSchool.first, atSchool.second))
 
     @Test
     fun aNormalMorning() {
@@ -56,19 +54,19 @@ class SchoolMorningTest {
         assertEquals("tomorrow 07:03", phone.nextStart)
 
         phone.check("7:32", atTheStop)
-        assertEquals(alarm, phone.ringing)
-        phone.tap("Silence")
+        assertEquals(listOf(alarm), phone.ringing)
+        phone.tap("Silence", alarm)
         assertEquals(listOf(tracking), phone.shown)
         phone.check("7:33", atTheStop)
-        assertNull("silenced for good", phone.ringing)
+        assertEquals("silenced for good", nothing, phone.ringing)
 
         phone.check("7:35", pastTheStop)
         for (time in listOf("7:45", "7:46", "7:47")) {
-            assertTrue(phone.watching)
+            assertEquals(setOf(run.key), phone.watching)
             phone.check(time, atSchool)
         }
-        assertFalse(phone.watching)
-        assertEquals(emptyList<String>(), phone.shown)
+        assertEquals(emptySet<String>(), phone.watching)
+        assertEquals(nothing, phone.shown)
     }
 
     /** The phone is in another room. */
@@ -77,13 +75,13 @@ class SchoolMorningTest {
         phone.startsAt("7:03", onItsWay)
         phone.check("7:32", atTheStop)
         phone.check("7:33", atTheStop)
-        assertEquals("still ringing", alarm, phone.ringing)
+        assertEquals("still ringing", listOf(alarm), phone.ringing)
         phone.check("7:35", pastTheStop)
         assertEquals(listOf(tracking), phone.shown)
-        assertNull(phone.ringing)
+        assertEquals(nothing, phone.ringing)
         phone.check("8:04", pastTheStop)
-        assertFalse(phone.watching)
-        assertEquals(emptyList<String>(), phone.shown)
+        assertEquals(emptySet<String>(), phone.watching)
+        assertEquals(nothing, phone.shown)
     }
 
     @Test
@@ -91,7 +89,7 @@ class SchoolMorningTest {
         phone.startsAt("7:03", onItsWay)
         portal.dropSession()
         phone.check("7:32", atTheStop)
-        assertEquals(alarm, phone.ringing)
+        assertEquals(listOf(alarm), phone.ringing)
         assertEquals(2, portal.logins)
     }
 
@@ -99,23 +97,23 @@ class SchoolMorningTest {
     @Test
     fun aLateBusMovesTheEndOfWatching() {
         phone.startsAt("7:03", onItsWay)
-        assertEquals("08:03", phone.watchingUntil)
+        assertEquals("08:03", phone.watchingUntil(run))
         portal.postNotice("B101", late15)
         portal.postNotice("B102", late30)
         phone.check("7:20", onItsWay)
         assertEquals(setOf(tracking, "B101: $late15"), phone.shown.toSet())
-        assertNull("a notice sounds once", phone.ringing)
-        assertEquals("08:18", phone.watchingUntil)
+        assertEquals("a notice sounds once", nothing, phone.ringing)
+        assertEquals("08:18", phone.watchingUntil(run))
         phone.clear("B101: $late15")
         phone.check("7:21", onItsWay)
         assertEquals("the same notice doesn't come back", listOf(tracking), phone.shown)
 
         phone.check("8:10", atTheStop)
-        assertEquals(alarm, phone.ringing)
+        assertEquals(listOf(alarm), phone.ringing)
         phone.check("8:17", pastTheStop)
-        assertTrue(phone.watching)
+        assertEquals(setOf(run.key), phone.watching)
         phone.check("8:19", pastTheStop)
-        assertFalse(phone.watching)
+        assertEquals(emptySet<String>(), phone.watching)
     }
 
     /** Both notices count from the planned time: 30 minutes in all, not 45. */
@@ -124,28 +122,28 @@ class SchoolMorningTest {
         phone.startsAt("7:03", onItsWay)
         portal.postNotice("B101", late15)
         phone.check("7:36", onItsWay)
-        assertEquals("08:18", phone.watchingUntil)
+        assertEquals("08:18", phone.watchingUntil(run))
         portal.postNotice("B101", late30)
         phone.check("8:02", onItsWay)
-        assertEquals("08:33", phone.watchingUntil)
+        assertEquals("08:33", phone.watchingUntil(run))
         assertEquals("the new notice takes the old one's place", setOf(tracking, "B101: $late30"), phone.shown.toSet())
 
         phone.check("8:25", atTheStop)
-        assertEquals(alarm, phone.ringing)
+        assertEquals(listOf(alarm), phone.ringing)
         phone.check("8:32", pastTheStop)
-        assertTrue(phone.watching)
+        assertEquals(setOf(run.key), phone.watching)
         phone.check("8:34", pastTheStop)
-        assertFalse(phone.watching)
+        assertEquals(emptySet<String>(), phone.watching)
     }
 
     @Test
     fun stoppedByTheUser() {
         phone.startsAt("7:03", onItsWay)
-        phone.tap("Stop watching")
-        assertFalse(phone.watching)
-        assertEquals(emptyList<String>(), phone.shown)
+        phone.tap("Stop watching", tracking)
+        assertEquals(emptySet<String>(), phone.watching)
+        assertEquals(nothing, phone.shown)
         assertEquals("tomorrow 07:03", phone.nextStart)
         phone.openApp()
-        assertFalse("opening the app doesn't start it again", phone.watching)
+        assertEquals("opening the app doesn't start it again", emptySet<String>(), phone.watching)
     }
 }

@@ -35,6 +35,7 @@ How the BusPlanner portal works is in [`docs/PROTOCOL.md`](docs/PROTOCOL.md). Ve
   - Before logging in, the app checks that the address serves a BusPlanner login form ("No BusPlanner login page at this address" otherwise).
   - Kept with the login and cleared on logout. The BusPlanner page shows it with the email (§5.2.1).
 - Every student on that account is available.
+- **Several children on several buses:** every run of the account can be watched, also at the same time. Each has its own notification, alarm, delay and end; what happens to one leaves the others alone.
 - The app has no other notion of users.
 
 ---
@@ -410,7 +411,7 @@ The app acts on what BusPlanner notices say, not only shows them. The newest not
   - **minSdk: 29** (Android 10). The floor comes from what the app needs, not from reach: the tracking service starts with a foreground service *type* (`dataSync`), which exists from API 29 on; going lower means a second code path for phones from 2019 and before. Google's distribution of 2026-10-01 has Android 16 first (25.4 %) and Android 11 still at 10.5 %, so Android 10 and newer is the large majority of phones in use.
   - Raising it to 33 would only drop the blocking Geocoder branch, which runs off the main thread anyway (§7.2, Street name), so it stays at 29.
   - **Raise minSdk only for a feature that needs it**, and write the reason here. Lowering it isn't planned: a phone that old is a poor choice for an alarm that must ring.
-  - **Build:** Java 17 bytecode (the minimum of Android Gradle Plugin 9); any JDK 17 or newer builds it.
+  - **Build:** Java 17 bytecode (the minimum of Android Gradle Plugin 9); any JDK 17 or newer builds it. The tests need JDK 21, for the Android they simulate.
 - **Official and test builds:** the official app ("Bus Tracker") and test builds ("Bus Tracker dev", "Bus Tracker PR <number>") have different app IDs, so they install side by side, each with its own data (sign-in, zones, runs). If two have the same run turned on, both ring. Versions, app IDs, signing and GitHub Actions are in [`docs/RELEASING.md`](docs/RELEASING.md).
 - **Configuration import:** a test build starts empty, so it offers **Import from Bus Tracker**, on the login screen (one tap) and in the Test build section of Settings (after a confirmation). The official app never shows it.
   - It copies the official app's sign-in, runs, zones, schools (corrections, where the bus parked), the Alarm switch's choices and the settings, including the sounds and vibration of the alerts. This build's own are replaced; its watching stops first, and its automatic starts follow the copy.
@@ -428,8 +429,9 @@ The app acts on what BusPlanner notices say, not only shows them. The newest not
 - **Automatic starts** (`SchoolWeekTest`): a whole week, each start setting the next one, with holidays or a period switched off.
 - **The portal** (`portal/`): the app's own client talks to `FakePortal`, a made-up BusPlanner on the computer running the tests, for the login, the bus position, a lost session, and a rescan up to the saved runs.
 - **Notices** (`NoticesOfTheDayTest`) and **failed checks** (`CheckHealthTest`): one reading or check after the other, and what the app does at each.
-- **A simulated phone** (`phone/`, with Robolectric): the notifications as Android gets them (ringing or sounding once, Silence, a tap, a swipe) and the app's own screens, tapped like a user would.
+- **A simulated phone** (`phone/`, with Robolectric), on the oldest Android the app accepts and on a recent one: the notifications as Android gets them (ringing or sounding once, Silence, a tap, a swipe) and the app's own screens, tapped like a user would.
 - **Whole mornings** (`SchoolMorningTest`), on the simulated phone with `FakePortal`: the app starts watching by itself, follows the bus, rings and stops, also when nobody answers, the session is lost, the bus is late or the user stops watching.
+- **Two buses** (`TwoBusesTest`): two children on two buses, watched at the same time; what happens to one run leaves the other alone.
 - **Trip replay workflow:** runs the trips on every push and shows the result on the run's page. CI runs them too.
 - **Coverage:** `./gradlew createDebugUnitTestCoverageReport` (JaCoCo) shows what no test reaches. The Trip replay workflow shows it per file (`scripts/coverage.py`). It is there to find gaps: no minimum to reach.
 - **Made-up data only:** never positions, streets or schools from a real log.

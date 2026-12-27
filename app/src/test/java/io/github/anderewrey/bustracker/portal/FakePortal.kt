@@ -26,7 +26,7 @@ import java.net.URLDecoder
 
 /**
  * A made-up BusPlanner portal on this computer, answering like the real one (docs/PROTOCOL.md):
- * its login, the bus position, the day's notices and one child's stops. Tests change what it holds, then let the
+ * its login, the position of each child's bus, the day's notices and one child's stops. Tests change what it holds, then let the
  * app's own client talk to it.
  */
 class FakePortal : ExternalResource() {
@@ -36,8 +36,9 @@ class FakePortal : ExternalResource() {
 
     fun login() = client.login(USER, PASSWORD)
 
-    /** Where the bus is, and when the portal last heard from it. */
-    var bus = 44.7384 to -63.3055
+    /** The children on the account, each with where their bus is. */
+    var buses = mapOf(CHILD to (44.7384 to -63.3055))
+    /** When the portal last heard from the buses. */
     var updated = "7:24:30 AM"
     var stops: List<StopRow> = emptyList()
     /** The rows of the Alerts page. */
@@ -79,8 +80,8 @@ class FakePortal : ExternalResource() {
             // The real one answers without a login too.
             path == ALERTS_PATH -> MockResponse(body = "${noticesPage()}")
             !loggedIn -> redirect(LOGIN)
-            path == INFO_PAGE -> page(CHILD + stopRows())
-            path == PAGE.substringBefore('?') -> if (MAP_REFRESH in form) refresh() else page(CHILD)
+            path == INFO_PAGE -> page(children() + stopRows())
+            path == PAGE.substringBefore('?') -> if (MAP_REFRESH in form) refresh(form.getValue(STUDENTS_DDL)) else page(children(form[STUDENTS_DDL]))
             else -> MockResponse(code = 404)
         }
     }
@@ -92,13 +93,18 @@ class FakePortal : ExternalResource() {
         return redirect(PAGE).newBuilder().addHeader("Set-Cookie", ".ASPXAUTH=$session; path=/").build()
     }
 
-    private fun refresh(): MockResponse {
+    private fun refresh(child: String): MockResponse {
         if (refreshIsEmpty) return page("")
+        val bus = buses.getValue(child)
         val position = JSONArray().put(JSONObject().put("Latitude", bus.first).put("Longitude", bus.second))
         return MockResponse(body = delta("updatePanel", "Map", "<label>$updated</label><label>$updated</label>") + delta("hiddenField", BUS_FIELD, "$position"))
     }
 
     private fun noticesPage() = JSONObject().put("d", JSONObject().put("data", JSONArray(notices)))
+
+    private fun children(selected: String? = null) = buses.keys.joinToString("", """<select name="$STUDENTS_DDL">""", "</select>") {
+        "<option ${if (it == (selected ?: buses.keys.first())) "selected" else ""} value=\"$it\">A child</option>"
+    }
 
     private fun stopRows(): String {
         val positions = JSONArray(stops.filter { it.lat != null }.map {
@@ -117,6 +123,6 @@ class FakePortal : ExternalResource() {
     companion object {
         const val USER = "parent@example.com"
         const val PASSWORD = "made-up"
-        private const val CHILD = """<select name="$STUDENTS_DDL"><option selected value="child">A child</option></select>"""
+        const val CHILD = "child"
     }
 }
