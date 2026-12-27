@@ -37,6 +37,13 @@ Only the maps, the sound really heard and what the phone's maker adds are left t
 - Wait with `waitForIdle()`, never with a delay.
 - Each test starts from an empty app and doesn't depend on another one.
 
+**A whole morning**
+- For what only shows when everything works together, from the automatic start to the end. A single
+  decision is tested on its own instead: it is faster and says better what broke.
+- `SchoolMorning` is the phone: say what time it is, where the bus is and what the user taps, then
+  check what is shown and what rings. The clock is the phone's own, so the hour never depends on
+  when the tests run.
+
 **What they don't do**
 - No screen with a map: it needs a real display. Test what the map's buttons save instead.
 - No request to a real server.

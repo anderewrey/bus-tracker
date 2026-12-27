@@ -3,6 +3,7 @@
 
 package io.github.anderewrey.bustracker.portal
 
+import io.github.anderewrey.bustracker.net.ALERTS_PATH
 import io.github.anderewrey.bustracker.net.BUS_FIELD
 import io.github.anderewrey.bustracker.net.BusPlannerClient
 import io.github.anderewrey.bustracker.net.INFO_PAGE
@@ -25,7 +26,7 @@ import java.net.URLDecoder
 
 /**
  * A made-up BusPlanner portal on this computer, answering like the real one (docs/PROTOCOL.md):
- * its login, the bus position and one child's stops. Tests change what it holds, then let the
+ * its login, the bus position, the day's notices and one child's stops. Tests change what it holds, then let the
  * app's own client talk to it.
  */
 class FakePortal : ExternalResource() {
@@ -39,6 +40,13 @@ class FakePortal : ExternalResource() {
     var bus = 44.7384 to -63.3055
     var updated = "7:24:30 AM"
     var stops: List<StopRow> = emptyList()
+    /** The rows of the Alerts page. */
+    private val notices = ArrayList<JSONObject>()
+
+    /** Posts a notice about [bus] now. The older ones stay on the page, below it. */
+    fun postNotice(bus: String, action: String) =
+        notices.add(0, JSONObject().put("RouteRun", bus).put("Action", action).put("CreateTime", "/Date(${System.currentTimeMillis()})/"))
+
     /** The next Refresh gets an answer with no update in it. */
     var refreshIsEmpty = false
 
@@ -68,6 +76,8 @@ class FakePortal : ExternalResource() {
         val loggedIn = session != null && ".ASPXAUTH=$session" in request.headers["Cookie"].orEmpty()
         return when {
             path == LOGIN.substringBefore('?') -> if (request.method == "POST") login(form) else page("""<input name="$LOGIN_USER"><input name="$LOGIN_PASSWORD">""")
+            // The real one answers without a login too.
+            path == ALERTS_PATH -> MockResponse(body = "${noticesPage()}")
             !loggedIn -> redirect(LOGIN)
             path == INFO_PAGE -> page(CHILD + stopRows())
             path == PAGE.substringBefore('?') -> if (MAP_REFRESH in form) refresh() else page(CHILD)
@@ -88,6 +98,8 @@ class FakePortal : ExternalResource() {
         return MockResponse(body = delta("updatePanel", "Map", "<label>$updated</label><label>$updated</label>") + delta("hiddenField", BUS_FIELD, "$position"))
     }
 
+    private fun noticesPage() = JSONObject().put("d", JSONObject().put("data", JSONArray(notices)))
+
     private fun stopRows(): String {
         val positions = JSONArray(stops.filter { it.lat != null }.map {
             JSONObject().put("Time", it.time).put("Description", it.location).put("Latitude", "${it.lat}").put("Longitude", "${it.lon}")
@@ -104,7 +116,7 @@ class FakePortal : ExternalResource() {
 
     companion object {
         const val USER = "parent@example.com"
-        private const val PASSWORD = "made-up"
+        const val PASSWORD = "made-up"
         private const val CHILD = """<select name="$STUDENTS_DDL"><option selected value="child">A child</option></select>"""
     }
 }

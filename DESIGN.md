@@ -428,6 +428,7 @@ The app acts on what BusPlanner notices say, not only shows them. The newest not
 - **The portal** (`portal/`): the app's own client talks to `FakePortal`, a made-up BusPlanner on the computer running the tests, for the login, the bus position, a lost session, and a rescan up to the saved runs.
 - **Notices** (`NoticesOfTheDayTest`) and **failed checks** (`CheckHealthTest`): one reading or check after the other, and what the app does at each.
 - **A simulated phone** (`phone/`, with Robolectric): the notifications as Android gets them (ringing or sounding once, Silence, a tap, a swipe) and the app's own screens, tapped like a user would.
+- **Whole mornings** (`SchoolMorningTest`), on the simulated phone with `FakePortal`: the app starts watching by itself, follows the bus, rings and stops, also when nobody answers, the session is lost, the bus is late or the user stops watching.
 - **Trip replay workflow:** runs the trips on every push and shows the result on the run's page. CI runs them too.
 - **Coverage:** `./gradlew createDebugUnitTestCoverageReport` (JaCoCo) shows what no test reaches. The Trip replay workflow shows it per file (`scripts/coverage.py`). It is there to find gaps: no minimum to reach.
 - **Made-up data only:** never positions, streets or schools from a real log.
