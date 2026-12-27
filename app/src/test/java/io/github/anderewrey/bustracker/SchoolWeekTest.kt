@@ -43,7 +43,7 @@ class SchoolWeekTest {
         week(auto = AutoStart(on = false, resumeOn = monday.plusDays(3))),
     )
 
-    /** A sick child on Tuesday morning: the Alarm switch turned off for that period. */
+    /** The Alarm switch turned off for Tuesday morning's period. */
     @Test
     fun oneMorningSwitchedOff() = assertEquals(
         week() - "Tue 7:03 AM",

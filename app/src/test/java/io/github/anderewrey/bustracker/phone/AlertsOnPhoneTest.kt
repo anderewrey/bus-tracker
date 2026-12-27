@@ -35,7 +35,6 @@ class AlertsOnPhoneTest {
     private val manager get() = app.getSystemService(NotificationManager::class.java)
     private val shown get() = manager.activeNotifications.map { it.notification }
 
-    private val Notification.rings get() = flags and Notification.FLAG_INSISTENT != 0
     private val Notification.buttons get() = actions.orEmpty().map { it.title.toString() }
 
     /** The user acts on a notification; the service then does what it was asked, if anything. */
