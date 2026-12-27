@@ -224,6 +224,11 @@ class MonitorService : Service() {
     private val watchers = LinkedHashMap<String, Watcher>()
     private var wakeLock: PowerManager.WakeLock? = null
     private var loop: Job? = null
+    /**
+     * The run whose notification is the service's own. Android gives a service only one, and removes
+     * it when the service takes another: it stays the same until its run is over and its alarm, if
+     * any, is answered.
+     */
     private var foregroundKey: String? = null
     /**
      * Runs whose notification is the main-zone alarm, with when it rang (elapsedRealtime). The
@@ -290,8 +295,10 @@ class MonitorService : Service() {
         ringing.remove(key)
         val nm = getSystemService(NotificationManager::class.java)
         if (key in watchers && run != null) {
-            nm.notify(runNotificationId(key), notification(run, Session.status.value[key] ?: RunStatus(null, "", null)))
+            nm.notify(runNotificationId(key), tracking(run))
         } else {
+            // The service's own can't be cancelled: Android removes it as another run's takes over.
+            if (key == foregroundKey) watchers.keys.firstNotNullOfOrNull { runOf(it) }?.let { promote(it) }
             nm.cancel(runNotificationId(key))
         }
     }
@@ -312,13 +319,11 @@ class MonitorService : Service() {
         val period = run.periodOn(now.toLocalDate())
         if (period == null || now !in period) {
             // Only the Alarm switch, the automatic start and the app's catch-up start a run, all
-            // inside its period. Android still wants startForeground after startForegroundService.
+            // inside its period. Android still wants startForeground after startForegroundService,
+            // unless the service already has its notification.
             AppLog.log("${run.key} not started: outside its monitoring period")
-            val shown = foregroundKey?.let { runOf(it) }
-            if (shown != null) {
-                promote(shown.key, notification(shown, Session.status.value[shown.key] ?: RunStatus(null, "", null)))
-            } else {
-                promote(run.key, notification(run, RunStatus(null, "", null)))
+            if (foregroundKey == null) {
+                promote(run)
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 foregroundKey = null
                 stopSelf()
@@ -338,8 +343,8 @@ class MonitorService : Service() {
         firstCheck += run.key
         Session.setPastStop(run.key, false)
         watcher.started.forEach { AppLog.log(it) }
-        val status = Session.status.value[run.key] ?: RunStatus(null, "Starting…", null)
-        promote(run.key, notification(run, status))
+        if (foregroundKey == null || foregroundKey == run.key) promote(run, "Starting…")
+        else getSystemService(NotificationManager::class.java).notify(runNotificationId(run.key), tracking(run, "Starting…"))
         Session.setActive(watchers.keys.toSet())
         AppLog.log("monitoring ${run.key} started, until ${watcher.until.toLocalTime().withNano(0)}")
         if (loop?.isActive != true) loop = scope.launch { poll() }
@@ -366,15 +371,13 @@ class MonitorService : Service() {
         val rang = ringing.remove(key)
         val keepAlarm = rang != null && SystemClock.elapsedRealtime() - rang < RING_MS
         if (keepAlarm) AppLog.log("$key: alarm just rang, left until answered")
-        if (foregroundKey == key) {
-            val next = watchers.keys.firstOrNull()
-            val run = next?.let { runOf(it) }
-            if (run != null) {
-                promote(run.key, notification(run, Session.status.value[run.key] ?: RunStatus(null, "", null)))
-            } else {
-                stopForeground(if (keepAlarm) STOP_FOREGROUND_DETACH else STOP_FOREGROUND_REMOVE)
-                foregroundKey = null
-            }
+        val next = watchers.keys.firstNotNullOfOrNull { runOf(it) }
+        if (next == null) {
+            // Another run's alarm can still be the service's own: it stays too.
+            stopForeground(if (keepAlarm || foregroundKey != key) STOP_FOREGROUND_DETACH else STOP_FOREGROUND_REMOVE)
+            foregroundKey = null
+        } else if (foregroundKey == key && !keepAlarm) {
+            promote(next)
         }
         if (!keepAlarm) getSystemService(NotificationManager::class.java).cancel(runNotificationId(key))
         // The heads-up is only about this trip: it goes away with it, whatever ended watching.
@@ -399,9 +402,15 @@ class MonitorService : Service() {
         wakeLock = null
     }
 
-    private fun promote(key: String, n: Notification) {
-        startForeground(runNotificationId(key), n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        foregroundKey = key
+    /** The run's tracking line as last known, or with [text] when nothing is known yet. */
+    private fun tracking(run: Run, text: String = "") = notification(run, Session.status.value[run.key] ?: RunStatus(null, text, null))
+
+    private fun promote(run: Run, text: String = "") {
+        val id = runNotificationId(run.key)
+        // Its alarm goes on ringing.
+        val alarm = if (run.key in ringing) getSystemService(NotificationManager::class.java).activeNotifications.firstOrNull { it.id == id }?.notification else null
+        startForeground(id, alarm ?: tracking(run, text), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        foregroundKey = run.key
     }
 
     private suspend fun poll() {

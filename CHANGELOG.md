@@ -10,6 +10,10 @@ What changed in each version. Each section is the text of that version's [releas
 - What ends watching: a change made while a run is watched counts from the next time watching starts.
 - BusPlanner's late and cancelled notices sound once. Only the main zone's alarm keeps ringing.
 
+### Fixed
+
+- With two buses watched at the same time, one's alarm no longer stops when the other starts or ends.
+
 ## 0.23
 
 **Bus Tracker watches your child's school bus and rings when it gets close.** This is the first public version.
