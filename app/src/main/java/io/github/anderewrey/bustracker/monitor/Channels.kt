@@ -20,14 +20,14 @@ const val WATCHING_CHANNEL = "tracking"
 const val BUS_ALERT_CHANNEL = "bus_alerts"
 
 /**
- * The alerts that ring until acknowledged. Android fixes a channel's sound once it exists, so a
- * new sound or quiet-mode setting makes a new channel with a versioned id (DESIGN.md §7.1); the
- * old one is deleted. Version 0 is the id earlier versions created.
+ * The alerts whose sound the user can change: the main zone rings until acknowledged, the others
+ * sound once (DESIGN.md §7.1). Android fixes a channel's sound once it exists, so a new sound or
+ * quiet-mode setting makes a new channel with a versioned id; the old one is deleted. Version 0 is
+ * the id earlier versions created.
  */
 enum class Ringing(val base: String, val title: String, val description: String) {
     MAIN_ZONE("main_zone", "Main zone", "Rings until acknowledged when the bus enters the main zone"),
-    NOTICE("bus_notices", "BusPlanner notices", "Rings until acknowledged when BusPlanner reports a late or cancelled bus"),
-    /** Not ringing like the others: posted without the insistent flag, it sounds once (DESIGN.md §6.1). */
+    NOTICE("bus_notices", "BusPlanner notices", "Sounds once when BusPlanner reports a late or cancelled bus"),
     HEADS_UP("heads_up", "Heads-up zone", "Sounds once when the bus enters the heads-up zone"),
 }
 
@@ -106,7 +106,7 @@ fun remakeChannel(context: Context, type: Ringing, change: (RingSettings) -> Rin
     AppLog.log("channel $id: sound ${next.sound ?: "none"}, vibration ${if (next.vibrate) "on" else "off"}, quiet mode override ${if (settings.quietOverride) "on" else "off"}")
 }
 
-/** Turns the quiet mode override on or off for every ringing alert. */
+/** Turns the quiet mode override on or off for all these alerts. */
 fun setQuietOverride(context: Context, on: Boolean) {
     AppSettings(context).quietOverride = on
     for (type in Ringing.entries) remakeChannel(context, type)

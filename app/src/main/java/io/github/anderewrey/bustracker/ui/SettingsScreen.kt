@@ -85,7 +85,7 @@ fun SettingsScreen(onBack: () -> Unit, onDebug: () -> Unit, onImported: () -> Un
             version++
         }
         Text(
-            "Checked with every bus position while a run is watched. A new notice about the run's bus rings until you silence it.",
+            "Checked with every bus position while a run is watched. A new notice about the run's bus sounds once.",
             style = MaterialTheme.typography.bodySmall,
         )
         RingingRows(Ringing.NOTICE, version, onChanged = { version++ }, onTest = { testNotice(context) })
@@ -125,7 +125,7 @@ fun SettingsScreen(onBack: () -> Unit, onDebug: () -> Unit, onImported: () -> Un
     }
 }
 
-/** Sound and vibration of one ringing alert, a test, and Android's own settings for it. */
+/** Sound and vibration of one alert, a test, and Android's own settings for it. */
 @Composable
 private fun RingingRows(type: Ringing, version: Int, onChanged: () -> Unit, onTest: () -> Unit) {
     val context = LocalContext.current

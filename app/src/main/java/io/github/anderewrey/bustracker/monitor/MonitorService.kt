@@ -45,8 +45,6 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 
 const val EXTRA_RUN = "run"
-/** The notification Silence stops; the run's zone alert when absent. */
-const val EXTRA_NOTIFICATION = "notification"
 /** On the intent that opens the app from a ringing main-zone alarm: opening it silences it. */
 const val EXTRA_SILENCE = "silence"
 const val EXTRA_SCREEN = "screen"
@@ -60,8 +58,6 @@ const val RING_MS = 60_000L
 /** Time between two checks of a monitored run; the map's countdown ring shows it. */
 const val POLL_MS = 30_000L
 private const val MAX_WAKE_MS = 3 * 60 * 60 * 1000L
-
-private fun alertId(key: String) = key.hashCode() + 1
 
 /** The run's BusPlanner notice: one per run, so a newer notice replaces the older one. */
 private fun noticeId(key: String) = key.hashCode() + 3
@@ -81,35 +77,29 @@ internal fun openAppIntent(context: Context, requestCode: Int, extras: Intent.()
     )
 
 /** Asks the service to act on [key]'s notification (Silence, or the notification cleared by the user). */
-private fun serviceIntent(context: Context, action: String, key: String, id: Int): PendingIntent =
+private fun serviceIntent(context: Context, action: String, key: String): PendingIntent =
     PendingIntent.getService(
-        context, id,
-        Intent(context, MonitorService::class.java).setAction(action).putExtra(EXTRA_RUN, key).putExtra(EXTRA_NOTIFICATION, id),
+        context, runNotificationId(key),
+        Intent(context, MonitorService::class.java).setAction(action).putExtra(EXTRA_RUN, key),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
 /**
- * A ringing alert: rings like a ringtone (insistent) until it is opened, silenced, swiped away or
- * the notification shade is pulled down. None of these stops monitoring.
- * [inPlace]: the run's own notification turned into the alarm (main zone): opening it silences it
- * too, and clearing it brings the tracking line back instead of removing it.
+ * The main-zone alarm, posted in place of the run's tracking notification (one notification per
+ * run). The only alert that rings like a ringtone (insistent) until it is opened, silenced, swiped
+ * away or the notification shade is pulled down: the tracking line then comes back, and monitoring
+ * goes on.
  */
-private fun ringingAlert(
-    context: Context, type: Ringing, key: String, id: Int, title: String, text: String,
-    long: String? = null, inPlace: Boolean = false,
-): Notification {
-    val open = openAppIntent(context, id) { putExtra(EXTRA_RUN, key).putExtra(EXTRA_SILENCE, inPlace) }
-    val silence = serviceIntent(context, MonitorService.ACTION_SILENCE, key, id)
-    val b = Notification.Builder(context, channelId(context, type))
+fun zoneAlert(context: Context, key: String, title: String, text: String): Notification {
+    val open = openAppIntent(context, runNotificationId(key)) { putExtra(EXTRA_RUN, key).putExtra(EXTRA_SILENCE, true) }
+    val b = Notification.Builder(context, channelId(context, Ringing.MAIN_ZONE))
         .setSmallIcon(R.drawable.ic_bus)
         .setContentTitle(title)
         .setContentText(text)
         .setContentIntent(open)
-        .setAutoCancel(!inPlace)
+        .setDeleteIntent(serviceIntent(context, MonitorService.ACTION_DISMISSED, key))
         .addAction(Notification.Action.Builder(null, "Open map", open).build())
-        .addAction(Notification.Action.Builder(null, "Silence", silence).build())
-    if (inPlace) b.setDeleteIntent(serviceIntent(context, MonitorService.ACTION_DISMISSED, key, id))
-    if (long != null) b.setStyle(Notification.BigTextStyle().bigText(long))
+        .addAction(Notification.Action.Builder(null, "Silence", serviceIntent(context, MonitorService.ACTION_SILENCE, key)).build())
     // Do Not Disturb lets alarms through; the channel's sound is an alarm too (Channels.kt).
     if (AppSettings(context).quietOverride) b.setCategory(Notification.CATEGORY_ALARM)
     val n = b.build()
@@ -117,34 +107,32 @@ private fun ringingAlert(
     return n
 }
 
-/** The main-zone alarm, posted in place of the run's tracking notification (one notification per run). */
-fun zoneAlert(context: Context, key: String, title: String, text: String): Notification =
-    ringingAlert(context, Ringing.MAIN_ZONE, key, runNotificationId(key), title, text, inPlace = true)
+/** An alert that sounds once, on its [type]'s own channel; opening it opens the run's map. [long]: the text when expanded. */
+private fun soundOnceAlert(context: Context, type: Ringing, key: String, id: Int, title: String, text: String?, long: String? = null): Notification {
+    val b = Notification.Builder(context, channelId(context, type))
+        .setSmallIcon(R.drawable.ic_bus)
+        .setContentTitle(title)
+        .setContentText(text)
+        .setContentIntent(openAppIntent(context, id) { putExtra(EXTRA_RUN, key) })
+        .setAutoCancel(true)
+    if (long != null) b.setStyle(Notification.BigTextStyle().bigText(long))
+    if (AppSettings(context).quietOverride) b.setCategory(Notification.CATEGORY_ALARM)
+    return b.build()
+}
 
 /** A BusPlanner notice about a monitored bus: the action, then the operator's comment in full. */
 fun noticeAlert(context: Context, key: String, alert: BusAlert): Notification {
     val title = "${alert.bus}: ${alert.action}"
     val details = listOf(alert.routeRun, alert.created.substringAfter(' ').let { "posted $it" }).joinToString(" · ")
-    return ringingAlert(context, Ringing.NOTICE, key, noticeId(key), title, alert.comment.ifEmpty { details }, "${alert.comment}\n\n$details".trim())
+    return soundOnceAlert(context, Ringing.NOTICE, key, noticeId(key), title, alert.comment.ifEmpty { details }, "${alert.comment}\n\n$details".trim())
 }
 
 /**
- * The heads-up zone's notification (DESIGN.md §6.1): sounds once (not insistent), on its own
- * channel; opening it opens the run's map. It goes away when the main zone's alarm rings, or when
- * watching ends.
+ * The heads-up zone's notification (DESIGN.md §6.1). It goes away when the main zone's alarm
+ * rings, or when watching ends.
  */
-fun headsUpAlert(context: Context, key: String, title: String, text: String? = null): Notification {
-    val id = headsUpId(key)
-    val open = openAppIntent(context, id) { putExtra(EXTRA_RUN, key) }
-    val b = Notification.Builder(context, channelId(context, Ringing.HEADS_UP))
-        .setSmallIcon(R.drawable.ic_bus)
-        .setContentTitle(title)
-        .setContentText(text)
-        .setContentIntent(open)
-        .setAutoCancel(true)
-    if (AppSettings(context).quietOverride) b.setCategory(Notification.CATEGORY_ALARM)
-    return b.build()
-}
+fun headsUpAlert(context: Context, key: String, title: String, text: String? = null): Notification =
+    soundOnceAlert(context, Ringing.HEADS_UP, key, headsUpId(key), title, text)
 
 /** Posts a test heads-up, so its sound can be checked too. */
 fun testHeadsUp(context: Context) {
@@ -157,15 +145,15 @@ fun testHeadsUp(context: Context) {
 /** Posts a test alert, so the sound can be checked before a real trip. */
 fun testRing(context: Context) {
     ensureChannels(context)
-    val test = ringingAlert(context, Ringing.MAIN_ZONE, "test", alertId("test"), "Test: the bus entered the main zone", "This is how the main-zone alert rings")
-    context.getSystemService(NotificationManager::class.java).notify(alertId("test"), test)
+    val test = zoneAlert(context, "test", "Test: the bus entered the main zone", "This is how the main-zone alert rings")
+    context.getSystemService(NotificationManager::class.java).notify(runNotificationId("test"), test)
     AppLog.log("test alert posted")
 }
 
 /** Posts a test BusPlanner notice, so its sound can be checked too. */
 fun testNotice(context: Context) {
     ensureChannels(context)
-    val alert = BusAlert("B101 (test)", "Delayed 15 minutes from original time", "This is how a BusPlanner notice rings.", "", "", 0L, "", "")
+    val alert = BusAlert("B101 (test)", "Delayed 15 minutes from original time", "This is how a BusPlanner notice sounds.", "", "", 0L, "", "")
     context.getSystemService(NotificationManager::class.java).notify(noticeId("test"), noticeAlert(context, "test", alert))
     AppLog.log("test notice posted")
 }
@@ -279,8 +267,7 @@ class MonitorService : Service() {
                 if (run != null) Session.setAlarm(this, run, false) else stop(key, "turned off from the notification", byUser = true)
             }
             ACTION_SILENCE -> if (key != null) {
-                val id = intent.getIntExtra(EXTRA_NOTIFICATION, runNotificationId(key))
-                if (id == runNotificationId(key)) backToTracking(key, run) else getSystemService(NotificationManager::class.java).cancel(id)
+                backToTracking(key, run)
                 AppLog.log("$key: alarm silenced, monitoring goes on")
             }
             // The run's notification cleared by the user (swipe, Clear all): watching goes on and it
@@ -521,7 +508,7 @@ class MonitorService : Service() {
         val seen = store.seenNotices
         val on = AppSettings(this).busNotices
         for (run in runs) {
-            // Only the bus's newest notice counts; older ones were replaced by it and never ring.
+            // Only the bus's newest notice counts; older ones were replaced by it and never sound.
             val newest = latestFor(all, run.bus)
             // A morning notice still listed in the afternoon isn't about the afternoon run.
             val latest = newest?.takeIf { sameHalfDay(it, run.planned) }
@@ -532,14 +519,14 @@ class MonitorService : Service() {
             if (latest == null) continue
             applyDelay(run, latest)
             alertsFor(all, run.bus).filter { it.id !in seen && it.id != latest.id }.forEach {
-                AppLog.log("${run.key}: BusPlanner notice \"${it.action}\" posted ${it.created} replaced by the one posted ${latest.created}, not rung")
+                AppLog.log("${run.key}: BusPlanner notice \"${it.action}\" posted ${it.created} replaced by the one posted ${latest.created}, not sounded")
             }
             if (latest.id in seen) continue
             if (!on) {
-                AppLog.log("${run.key}: BusPlanner notice \"${latest.action}\" not rung (turned off in Settings)")
+                AppLog.log("${run.key}: BusPlanner notice \"${latest.action}\" not sounded (turned off in Settings)")
                 continue
             }
-            AppLog.log("${run.key}: BusPlanner notice \"${latest.action}\" posted ${latest.created}, ringing")
+            AppLog.log("${run.key}: BusPlanner notice \"${latest.action}\" posted ${latest.created}, sounding once")
             // One notification per run: a newer notice takes the older one's place in the shade.
             getSystemService(NotificationManager::class.java).notify(noticeId(run.key), noticeAlert(this, run.key, latest))
         }
@@ -584,9 +571,9 @@ class MonitorService : Service() {
 
     private fun notification(run: Run, status: RunStatus): Notification {
         val open = openAppIntent(this, run.key.hashCode()) { putExtra(EXTRA_RUN, run.key) }
-        val stopWatching = serviceIntent(this, ACTION_STOP_WATCHING, run.key, runNotificationId(run.key))
+        val stopWatching = serviceIntent(this, ACTION_STOP_WATCHING, run.key)
         // Cleared by the user (Android 14+ lets them): it comes back, watching goes on.
-        val dismissed = serviceIntent(this, ACTION_DISMISSED, run.key, runNotificationId(run.key))
+        val dismissed = serviceIntent(this, ACTION_DISMISSED, run.key)
         return Notification.Builder(this, WATCHING_CHANNEL)
             .setSmallIcon(R.drawable.ic_bus)
             .setContentTitle(status.reading?.runLabel ?: run.key)

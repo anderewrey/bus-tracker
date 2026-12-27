@@ -19,7 +19,7 @@ drew on the map, so you know when to head out to the stop.
   enters it, an alarm rings (through Do Not Disturb if you allow it).
 - **Map** with the bus, your stop and the zone, a countdown to the next check, and how old the
   position is (old data shows in red).
-- **BusPlanner notices** (delays, cancellations) for your bus ring once, and a delay extends the
+- **BusPlanner notices** (delays, cancellations) for your bus sound once, and a delay extends the
   watching period.
 - **Rescans** the account daily and shows what changed (time, stop, bus).
 - Handles the portal's dropped sessions by itself: see [docs/PROTOCOL.md](docs/PROTOCOL.md) §2.2.

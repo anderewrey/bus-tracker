@@ -342,11 +342,11 @@ These are Android NotificationChannels, created on the first app launch. Android
 |---|---|---|
 | Heads-up zone | The bus entered the run's heads-up zone. | Sounds once (§6.1) |
 | Main zone | The bus entered the main zone. | Rings until acknowledged |
-| BusPlanner notice | A late or cancelled bus, from the alerts API (§2.4). Title `B102: Delayed 15 minutes from original time`, the comment in full, then `RouteRun · posted 7:36 AM`. | Rings until acknowledged |
+| BusPlanner notice | A late or cancelled bus, from the alerts API (§2.4). Title `B102: Delayed 15 minutes from original time`, the comment in full, then `RouteRun · posted 7:36 AM`. | Sounds once |
 | Bus alert | A rescan found changes (§3.2), BusPlanner has no vehicle at watching start, or watching didn't start. | Sounds once |
 | Watching | A live status line. | Silent and ongoing |
 
-**Ringing types** work like a ringtone or a clock alarm, not a one-shot notification:
+**Only the main zone rings,** so an insistent sound always means the bus is there. Everything else sounds once. The main zone's alarm works like a ringtone or a clock alarm:
 - The sound (and vibration, if on) loops until the user opens the notification, taps Silence, or swipes it away.
 - This uses Android's insistent flag.
 
@@ -355,8 +355,6 @@ These are Android NotificationChannels, created on the first app launch. Android
 - **Vibration:** on or off.
 - **Versioned channels:** Android fixes a channel's sound once it exists, so each change makes a new channel (`main_zone_v1`, `main_zone_v2`, …) and deletes the old one. The version is kept apart from the login, so it survives a logout. The new channel starts from the old one's sound, vibration and importance, so changes made in Android's settings are kept.
 - **Quiet mode override** (one switch for all of them, off by default): the channels' sound plays as an alarm (`USAGE_ALARM`) and the notification is marked as an alarm (`CATEGORY_ALARM`). Do Not Disturb lets alarms through by default, so no special access is needed; the sound plays at the alarm volume, like a clock alarm. The channel's bypass flag is set too.
-
-A choice between "rings until acknowledged" and "sounds once" per type is planned (see [ROADMAP.md](ROADMAP.md)).
 
 ### 7.2 Content
 
@@ -389,13 +387,13 @@ There is no decoration: no coloured icon, no map snapshot, nothing beyond what t
 
 **All day on the run's card:** today's BusPlanner notice for a run shows in red at the end of its title, watched or not, from the time it is seen until the end of the day. The notices are fetched while watching (each round), when the app comes to the front, and after a reload; a failure keeps what is shown.
 
-The app acts on what BusPlanner notices say, not only rings them. The newest notice for the run's bus (§2.4) is the one that counts.
+The app acts on what BusPlanner notices say, not only shows them. The newest notice for the run's bus (§2.4) is the one that counts.
 
 - **Delay extends the period.** `Action` "Delayed N minutes from original time" (any case, "Minutes" or "minutes") → the run's period end moves to the planned end + N minutes. A newer notice replaces the older one, so 15 then 30 gives +30, not +45. For example, a 7:03–8:03 period with a 30-minute delay runs to 8:33.
-  - Applies to a run being watched when the notice is seen, if the notice was posted in the same half-day as the run (AM before noon, PM after), so a morning notice still listed at 14:00 doesn't stretch the afternoon run. Such a notice doesn't ring or show on the afternoon run either; it's logged.
+  - Applies to a run being watched when the notice is seen, if the notice was posted in the same half-day as the run (AM before noon, PM after), so a morning notice still listed at 14:00 doesn't stretch the afternoon run. Such a notice doesn't sound or show on the afternoon run either; it's logged.
   - The start isn't moved: watching earlier costs nothing.
   - The status beside the Alarm switch shows the new end, e.g. "Watching until 8:33 AM" (the red title already says "delayed 30 minutes"). The Log records the change.
-  - An `Action` the app can't read (no number, hours, other wording) changes nothing; it still rings as a notice and is logged in full.
+  - An `Action` the app can't read (no number, hours, other wording) changes nothing; it still sounds as a notice and is logged in full.
 - **Shown on the run.** While a delay notice for the bus is listed, the run card's title gets " · delayed 30 minutes" appended in red, e.g. "B102 · Pickup 7:33 AM · **delayed 30 minutes**". The map header's title does the same. A notice the app can't read appends its `Action` text in red instead. No extra line.
 - **Cancelled bus:** not seen yet. When the format is known, decide whether it should turn watching off for that period.
 
