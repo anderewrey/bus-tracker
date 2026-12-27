@@ -4,7 +4,7 @@ The order of the work. **What** each feature does and **how** is in [DESIGN.md](
 
 ## Next, in order
 
-1. **"Ringing" option per alert type** (§7.1)
+Nothing planned.
 
 ## Waiting on a real event
 

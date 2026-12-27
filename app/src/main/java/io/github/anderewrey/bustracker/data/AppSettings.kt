@@ -17,12 +17,12 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("noVehicleWarning", true)
         set(value) = prefs.edit().putBoolean("noVehicleWarning", value).apply()
 
-    /** BusPlanner's late or cancelled notices for a monitored bus ring. */
+    /** BusPlanner's late or cancelled notices for a monitored bus sound. */
     var busNotices: Boolean
         get() = prefs.getBoolean("busNotices", true)
         set(value) = prefs.edit().putBoolean("busNotices", value).apply()
 
-    /** The ringing alerts play as alarms, which Do Not Disturb lets through. */
+    /** The alerts play as alarms, which Do Not Disturb lets through. */
     var quietOverride: Boolean
         get() = prefs.getBoolean("quietOverride", false)
         set(value) = prefs.edit().putBoolean("quietOverride", value).apply()

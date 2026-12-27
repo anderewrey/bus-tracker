@@ -150,7 +150,7 @@ class Store(context: Context) {
             prefs.putTimes("ended", recent(value.ended))
         }
 
-    /** The BusPlanner notices that already rang, so a restarted app doesn't ring them again. */
+    /** The BusPlanner notices that already sounded, so a restarted app doesn't sound them again. */
     var seenNotices: Set<String>
         get() = prefs.getStringSet("seenNotices", emptySet())!!.toSet()
         set(value) {

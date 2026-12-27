@@ -146,4 +146,4 @@ Each is called with `Content-Type: application/json`.
   - The bracketed run name (`…_PU`) isn't mapped to AM or PM; the notification shows the whole `RouteRun` and the time the notice was posted.
   - **Only the newest notice counts,** because a newer notice replaces the older ones for the same bus, e.g. "Delayed 30 minutes" posted 8:02 replaced "Delayed 15 minutes" posted 7:36. The newest is the one with the latest `CreateTime`; the page lists notices by run, not by time, so its order means nothing. Older notices are logged, never rung.
   - One notification per run: a newer notice takes the older one's place in the notification shade instead of adding a second one.
-  - A notice rings once: an id (`CreateTime` + `RouteRun`) is kept in the app's storage, so a restart doesn't ring it again. A newer notice for the same bus has a new `CreateTime` and rings.
+  - A notice sounds once: an id (`CreateTime` + `RouteRun`) is kept in the app's storage, so a restart doesn't sound it again. A newer notice for the same bus has a new `CreateTime` and sounds.
