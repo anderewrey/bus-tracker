@@ -12,6 +12,7 @@ What changed in each version. Each section is the text of that version's [releas
 - Back always leads to the page you came from.
 - On a phone, the app stays upright when you turn it.
 - BusPlanner's late and cancelled notices sound once. Only the main zone's alarm keeps ringing.
+- Settings › Debug can check for an update right away.
 
 ### Fixed
 

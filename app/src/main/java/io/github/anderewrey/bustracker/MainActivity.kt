@@ -387,8 +387,9 @@ private fun HeaderLink(text: String, onClick: () -> Unit) {
 private val FILE_STAMP = DateTimeFormatter.ofPattern("yyMMdd-HHmm")
 
 @Composable
-private fun DebugScreen(onBack: () -> Unit) {
+fun DebugScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val lines by AppLog.lines.collectAsState()
     val listState = rememberLazyListState()
     LaunchedEffect(lines.size) { if (lines.isNotEmpty()) listState.scrollToItem(lines.lastIndex) }
@@ -413,8 +414,10 @@ private fun DebugScreen(onBack: () -> Unit) {
             TextButton(onClick = { AppLog.clearScreen() }) { Text("Clear") }
         }
         Text(AppLog.version, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 8.dp))
-        OutlinedButton(onClick = { testRing(context) }, modifier = Modifier.padding(horizontal = 8.dp)) {
-            Text("Test alarm")
+        Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { testRing(context) }) { Text("Test alarm") }
+            // The answer is a line of the log below.
+            OutlinedButton(onClick = { scope.launch { Updates.checkNow(context) } }) { Text("Check for update") }
         }
         GeocoderTest(Modifier.padding(horizontal = 8.dp))
         if (lines.isEmpty()) Text("Nothing logged yet.", Modifier.padding(8.dp))

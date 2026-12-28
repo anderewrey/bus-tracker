@@ -42,8 +42,8 @@ private val updatesHttp = OkHttpClient.Builder()
     .build()
 
 /** Asks GitHub for the latest official version. Sends nothing about the user. */
-fun fetchLatestRelease(): LatestRelease? {
-    val req = Request.Builder().url(LATEST_RELEASE_API)
+fun fetchLatestRelease(api: String): LatestRelease? {
+    val req = Request.Builder().url(api)
         .header("Accept", "application/vnd.github+json")
         .header("User-Agent", "BusTracker")
         .build()
