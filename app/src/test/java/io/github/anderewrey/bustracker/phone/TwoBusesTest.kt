@@ -3,14 +3,15 @@
 
 package io.github.anderewrey.bustracker.phone
 
+import io.github.anderewrey.bustracker.MainActivity
 import io.github.anderewrey.bustracker.data.Run
-import io.github.anderewrey.bustracker.data.SchoolFix
 import io.github.anderewrey.bustracker.net.Student
 import io.github.anderewrey.bustracker.portal.FakePortal
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.DayOfWeek
@@ -28,11 +29,6 @@ class TwoBusesTest {
     private val b101 = run("B101", "7:33 AM")
     /** Watched from 7:33 to 8:33. */
     private val b102 = run("B102", "8:03 AM")
-
-    private val onItsWay = 44.7388 to -63.3168
-    private val atTheStop = 44.7384 to -63.3055
-    private val pastTheStop = 44.7420 to -63.3010
-    private val atSchool = 44.7440 to -63.2990
 
     private val alarm101 = "B101 entered Home zone"
     private val alarm102 = "B102 entered Home zone"
@@ -61,6 +57,15 @@ class TwoBusesTest {
         assertEquals(listOf(alarm102), phone.ringing)
         phone.check("7:41", atTheStop, atTheStop)
         assertEquals(listOf(alarm102), phone.ringing)
+    }
+
+    @Test
+    fun openingOneAlarmLeavesTheOtherRinging() {
+        bothWatched()
+        phone.check("7:40", atTheStop, atTheStop)
+        Robolectric.buildActivity(MainActivity::class.java, phone.opens(alarm102)).create()
+        phone.runService()
+        assertEquals(listOf(alarm101), phone.ringing)
     }
 
     /** B102 comes just before B101 is over. */
@@ -127,7 +132,7 @@ class TwoBusesTest {
     }
 
     private fun prepare(vararg runs: Run) =
-        phone.prepare(runs.toList(), listOf(home), SchoolFix("Sample School", atSchool.first, atSchool.second))
+        phone.prepare(runs.toList(), listOf(home))
 
     private fun run(bus: String, time: String) = Run(
         "$bus AM", bus, "AM Pickup", time, "123 THIS ST", 44.7379, -63.3051, listOf(Student("child of $bus")),

@@ -30,7 +30,6 @@ import io.github.anderewrey.bustracker.data.ZoneStore
 import io.github.anderewrey.bustracker.monitor.EXTRA_RUN
 import io.github.anderewrey.bustracker.monitor.EXTRA_SCREEN
 import io.github.anderewrey.bustracker.monitor.SCREEN_CHANGES
-import io.github.anderewrey.bustracker.data.SchoolFix
 import io.github.anderewrey.bustracker.net.Student
 import io.github.anderewrey.bustracker.data.ZoneRole
 import io.github.anderewrey.bustracker.net.StopRow
@@ -67,6 +66,7 @@ class NavigationTest {
     private val stopMoved = RunChange("1", LocalDateTime.of(2026, 11, 16, 7, 3), am.copy(address = "125 THIS ST"), am, setOf(ChangeKind.STOP))
 
     private val list = "Bus runs"
+    private val alarm = "B101 entered Home zone"
     private val pickupMap = "B101 AM"
     private val pickupSetup = "B101 · Pickup 7:33 AM"
     private val dropoffMap = "B101 PM"
@@ -246,7 +246,7 @@ class NavigationTest {
         val run = am.copy(students = listOf(Student(FakePortal.CHILD)), days = DayOfWeek.entries.toSet(), headsUpZone = "ahead")
         val ahead = Zone("ahead", "That Street zone", ZoneRole.HEADS_UP, listOf(44.738 to -63.318, 44.740 to -63.318, 44.740 to -63.315, 44.738 to -63.315))
         Store(app).autoStart = AutoStart()
-        morning.prepare(listOf(run), listOf(home, ahead), SchoolFix("Sample School", 44.7440, -63.2990))
+        morning.prepare(listOf(run), listOf(home, ahead))
     }
 
     /** The app was left on Settings: a tap on the real notification titled [title] opens [itsPage], then Back the run list. */
@@ -259,18 +259,44 @@ class NavigationTest {
     @Test
     fun whatIsSaidOfTheBusOpensItsMap() {
         aSchoolDay()
-        morning.startsAt("7:03", 44.7388 to -63.3168)
+        morning.startsAt("7:03", onItsWay)
         open()
         opensFromSettings("B101 AM", pickupMap)
         opensFromSettings("B101 entered That Street zone", pickupMap)
         portal.postNotice("B101", "Delayed 15 minutes from original time")
-        morning.check("7:20", 44.7388 to -63.3168)
+        morning.check("7:20", onItsWay)
         opensFromSettings("B101: Delayed 15 minutes from original time", "$pickupMap · delayed 15 minutes")
-        morning.check("7:32", 44.7384 to -63.3055)
-        assertEquals(listOf("B101 entered Home zone"), morning.ringing)
-        opensFromSettings("B101 entered Home zone", "$pickupMap · delayed 15 minutes")
+        morning.check("7:32", atTheStop)
+        assertEquals(listOf(alarm), morning.ringing)
+        opensFromSettings(alarm, "$pickupMap · delayed 15 minutes")
         morning.runService()
         assertEquals("answered", emptyList<String>(), morning.ringing)
+    }
+
+    /** The parent, who hears the alarm, opens the notice of the delay just above it. */
+    @Test
+    fun anotherNotificationOfTheRunAnswersItsAlarm() {
+        aSchoolDay()
+        morning.startsAt("7:03", onItsWay)
+        portal.postNotice("B101", "Delayed 15 minutes from original time")
+        morning.check("7:32", atTheStop)
+        assertEquals(listOf(alarm), morning.ringing)
+        open(morning.opens("B101: Delayed 15 minutes from original time"))
+        morning.runService()
+        assertEquals("answered", emptyList<String>(), morning.ringing)
+    }
+
+    /** The app is still open from yesterday's alarm when today's rings; then the phone goes from its dark theme to the light one. */
+    @Test
+    fun aScreenStartedAgainLeavesTheAlarmRinging() {
+        aSchoolDay()
+        open(runNotification)
+        morning.startsAt("7:03", onItsWay)
+        morning.check("7:32", atTheStop)
+        assertEquals(listOf(alarm), morning.ringing)
+        phone.recreate()
+        morning.runService()
+        assertEquals("still rings", listOf(alarm), morning.ringing)
     }
 
     /** A day off, for example. */
@@ -296,7 +322,7 @@ class NavigationTest {
         aSchoolDay()
         Store(app).lastScan = null
         portal.stops = listOf(StopRow("AM Pickup", "7:40 AM", "123 THIS ST", "B101", 44.7379, -63.3051), StopRow("AM Dropoff", "7:51 AM", "Sample School", "B101", null, null))
-        morning.startsAt("7:03", 44.7388 to -63.3168)
+        morning.startsAt("7:03", onItsWay)
         morning.waitUntil("the schedule is read again") { "Bus schedule changed" in morning.shown }
         open()
         opensFromSettings("Bus schedule changed", "Changes")

@@ -4,7 +4,6 @@
 package io.github.anderewrey.bustracker.phone
 
 import io.github.anderewrey.bustracker.data.Run
-import io.github.anderewrey.bustracker.data.SchoolFix
 import io.github.anderewrey.bustracker.net.Student
 import io.github.anderewrey.bustracker.portal.FakePortal
 import org.junit.Assert.assertEquals
@@ -29,11 +28,6 @@ class SchoolMorningTest {
         mainZone = "home", school = "Sample School", days = DayOfWeek.entries.toSet(),
     )
 
-    private val onItsWay = 44.7388 to -63.3168
-    private val atTheStop = 44.7384 to -63.3055
-    private val pastTheStop = 44.7420 to -63.3010
-    private val atSchool = 44.7440 to -63.2990
-
     private val alarm = "B101 entered Home zone"
     private val tracking = "B101 AM"
     private val nothing = emptyList<String>()
@@ -41,7 +35,7 @@ class SchoolMorningTest {
     private val late30 = "Delayed 30 minutes from original time"
 
     @Before
-    fun theEveningBefore() = phone.prepare(listOf(run), listOf(home), SchoolFix("Sample School", atSchool.first, atSchool.second))
+    fun theEveningBefore() = phone.prepare(listOf(run), listOf(home))
 
     @Test
     fun aNormalMorning() {
@@ -88,6 +82,15 @@ class SchoolMorningTest {
         phone.check("7:32", atTheStop)
         assertEquals(listOf(alarm), phone.ringing)
         assertEquals(2, portal.logins)
+    }
+
+    /** Clear all, for example. */
+    @Test
+    fun theTrackingLineComesBackWhenCleared() {
+        phone.startsAt("7:03", onItsWay)
+        phone.clear(tracking)
+        assertEquals(listOf(tracking), phone.shown)
+        assertEquals(setOf(run.key), phone.watching)
     }
 
     /** The notice moves the end of watching, so the alarm still rings after the usual end. */

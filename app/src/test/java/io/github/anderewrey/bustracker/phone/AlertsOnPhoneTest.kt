@@ -7,6 +7,7 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.Intent
 import android.media.AudioAttributes
 import io.github.anderewrey.bustracker.MainActivity
 import io.github.anderewrey.bustracker.monitor.EXTRA_RUN
@@ -87,6 +88,14 @@ class AlertsOnPhoneTest {
         testRing(app)
         tap(shown.single().deleteIntent)
         assertEquals(0, shown.size)
+    }
+
+    /** A notice outlived the app: opening it also starts to watch the run, just after this answer to no alarm. */
+    @Test
+    fun anAnswerDoesNotStopTheStartThatFollows() {
+        val service = Robolectric.buildService(MonitorService::class.java, Intent(MonitorService.ACTION_SILENCE).putExtra(EXTRA_RUN, "test")).create()
+        service.startCommand(0, 7)
+        assertEquals("stops only if nothing was asked since", 7, shadowOf(service.get()).stopSelfId)
     }
 
     @Test
