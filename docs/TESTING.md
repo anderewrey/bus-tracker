@@ -39,6 +39,7 @@ Only the maps, the sound really heard and what the phone's maker adds are left t
 
 **From page to page**
 - A new page or link gets its line in `NavigationTest`, along with Artboard 0.1.
+- A new notification gets its line there too, along with Artboard 0.2: post the real one, tap it, check the page.
 - A test marked "Known gap" describes what the app does today, not what is wanted. Fixing the gap
   changes the test.
 

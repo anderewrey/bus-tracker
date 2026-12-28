@@ -36,8 +36,8 @@ class FakePortal : ExternalResource() {
 
     fun login() = client.login(USER, PASSWORD)
 
-    /** The children on the account, each with where their bus is. */
-    var buses = mapOf(CHILD to (44.7384 to -63.3055))
+    /** The children on the account, each with where their bus is; null when BusPlanner has no vehicle. */
+    var buses: Map<String, Pair<Double, Double>?> = mapOf(CHILD to (44.7384 to -63.3055))
     /** When the portal last heard from the buses. */
     var updated = "7:24:30 AM"
     var stops: List<StopRow> = emptyList()
@@ -95,7 +95,7 @@ class FakePortal : ExternalResource() {
 
     private fun refresh(child: String): MockResponse {
         if (refreshIsEmpty) return page("")
-        val bus = buses.getValue(child)
+        val bus = buses.getValue(child) ?: return MockResponse(body = delta("updatePanel", "Bulletin", "<span id=\"x_lblBulletin\">$NO_VEHICLE</span>"))
         val position = JSONArray().put(JSONObject().put("Latitude", bus.first).put("Longitude", bus.second))
         return MockResponse(body = delta("updatePanel", "Map", "<label>$updated</label><label>$updated</label>") + delta("hiddenField", BUS_FIELD, "$position"))
     }
@@ -124,5 +124,6 @@ class FakePortal : ExternalResource() {
         const val USER = "parent@example.com"
         const val PASSWORD = "made-up"
         const val CHILD = "child"
+        const val NO_VEHICLE = "Information about the vehicle is unavailable at this time."
     }
 }

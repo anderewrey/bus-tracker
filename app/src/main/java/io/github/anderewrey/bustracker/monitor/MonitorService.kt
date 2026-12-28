@@ -45,6 +45,7 @@ const val EXTRA_RUN = "run"
 const val EXTRA_SILENCE = "silence"
 const val EXTRA_SCREEN = "screen"
 const val SCREEN_CHANGES = "changes"
+const val SCREEN_RUNS = "runs"
 private const val CHANGES_ID = 0x5C4E
 /**
  * How long the main-zone alarm takes the place of the tracking line: then the line comes back
@@ -64,22 +65,22 @@ private fun headsUpId(key: String) = key.hashCode() + 5
 /** The run's own notification: the tracking line while watching, the main-zone alarm while it rings. */
 private fun runNotificationId(key: String) = key.hashCode()
 
-/** Opens the app from a notification: on the run list, or where [extras] say (a run's map, a screen). */
-internal fun openAppIntent(context: Context, requestCode: Int, extras: Intent.() -> Unit = {}): PendingIntent =
+/** Opens the app from a notification, where [extras] say: a run's map or a screen. */
+internal fun openAppIntent(context: Context, requestCode: Int, extras: Intent.() -> Unit): PendingIntent =
     PendingIntent.getActivity(
         context, requestCode,
         Intent(context, MainActivity::class.java).apply(extras).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-/** A bus alert: it sounds once, and a tap opens the app where [extras] say. */
-internal fun postBusAlert(context: Context, id: Int, title: String, text: String, extras: Intent.() -> Unit = {}) {
+/** A bus alert: it sounds once, and a tap opens the app on [screen]. */
+internal fun postBusAlert(context: Context, id: Int, title: String, text: String, screen: String = SCREEN_RUNS) {
     val n = Notification.Builder(context, BUS_ALERT_CHANNEL)
         .setSmallIcon(R.drawable.ic_bus)
         .setContentTitle(title)
         .setContentText(text)
         .setStyle(Notification.BigTextStyle().bigText(text))
-        .setContentIntent(openAppIntent(context, id, extras))
+        .setContentIntent(openAppIntent(context, id) { putExtra(EXTRA_SCREEN, screen) })
         .setAutoCancel(true)
         .build()
     context.getSystemService(NotificationManager::class.java).notify(id, n)
@@ -195,7 +196,7 @@ private fun rescanIfDue(context: Context) {
 
 private fun notifyChanges(context: Context, found: List<RunChange>) {
     val text = if (found.size == 1) "${found[0].title}: see what changed" else "${found.size} runs changed: ${found.joinToString { it.title }}"
-    postBusAlert(context, CHANGES_ID, "Bus schedule changed", text) { putExtra(EXTRA_SCREEN, SCREEN_CHANGES) }
+    postBusAlert(context, CHANGES_ID, "Bus schedule changed", text, SCREEN_CHANGES)
     AppLog.log("schedule change notification posted")
 }
 
