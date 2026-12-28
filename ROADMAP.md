@@ -4,9 +4,8 @@ The order of the work. **What** each feature does and **how** is in [DESIGN.md](
 
 ## Next, in order
 
-1. **One card per bus** on the run list, with its pickup and its dropoff (§3.1)
-2. **Turning the phone keeps the page open:** the pages become one list, the last one shown, instead of separate flags; Back always leads to the page the user came from (§8)
-3. **More school days in the tests** (§8): the phone off when watching should start, no vehicle at the start, a moved stop and its two answers
+1. **Turning the phone keeps the page open:** the pages become one list, the last one shown, instead of separate flags; Back always leads to the page the user came from (§8)
+2. **More school days in the tests** (§8): the phone off when watching should start, no vehicle at the start, a moved stop and its two answers
 
 ## Waiting on a real event
 

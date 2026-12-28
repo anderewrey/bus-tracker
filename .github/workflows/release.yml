@@ -1,0 +1,144 @@
+# SPDX-FileCopyrightText: 2026 anderewrey
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# "Run workflow" (Actions tab) promotes a tested pre-release of ci.yml to an official version: same
+# commit, built again under the version's name. Then it publishes the site as of that version.
+# docs/RELEASING.md.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "Build (empty = latest pre-release)"
+        required: false
+      version:
+        description: "Version (empty = next)"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  # The code is the one tested; only the name and the versionCode change, so the phone takes it as
+  # an update.
+  promote:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.which.outputs.version }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+      ORG_GRADLE_PROJECT_busTrackerKeystorePassword: ${{ secrets.SIGNING_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Which build, which version
+        id: which
+        env:
+          BUILD: ${{ inputs.build }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -eu
+          [ -n "$SIGNING_KEYSTORE" ] || { echo "::error::SIGNING_KEYSTORE and SIGNING_PASSWORD are not set"; exit 1; }
+          if [ -z "$BUILD" ]; then
+            BUILD=$(gh release list -R "$GITHUB_REPOSITORY" --limit 50 --json tagName,isPrerelease \
+              --jq '[.[] | select(.isPrerelease)][0].tagName // empty')
+            [ -n "$BUILD" ] || { echo "::error::No pre-release to promote"; exit 1; }
+          fi
+          [ "$(gh release view "$BUILD" -R "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)" = true ] \
+            || { echo "::error::$BUILD is not a pre-release"; exit 1; }
+          sha=$(git rev-list -n 1 "refs/tags/$BUILD")
+          if [ -z "$VERSION" ]; then
+            VERSION=$(sh scripts/next-version.sh "$sha")
+          fi
+          echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$' \
+            || { echo "::error::Version $VERSION: digits and dots, e.g. 0.22"; exit 1; }
+          if git rev-parse -q --verify "refs/tags/$VERSION" > /dev/null; then
+            echo "::error::Tag $VERSION already exists"; exit 1
+          fi
+          # What the release will say, from that commit's changelog: nothing written, no version.
+          git show "$sha:CHANGELOG.md" | sh scripts/release-notes.sh "$VERSION" > "$RUNNER_TEMP/notes.md" \
+            || { echo "::error::Write a \"## $VERSION\" section in CHANGELOG.md first (docs/RELEASING.md, Release notes)"; exit 1; }
+          name=$(gh release view "$BUILD" -R "$GITHUB_REPOSITORY" --json name --jq .name)
+          # The tag is made here and pushed only once the build has worked.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # The build's commit may predate the scripts: keep this one for after the checkout.
+          cp scripts/collect-apks.sh "$RUNNER_TEMP/"
+          git checkout -q "$sha"
+          git tag -a "$VERSION" "$sha" -m "Bus Tracker $VERSION"
+          { echo "BUILD=$BUILD"; echo "VERSION=$VERSION"; echo "NAME=$name"; } >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: App key
+        run: |
+          echo "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/app.jks"
+          echo "ORG_GRADLE_PROJECT_busTrackerKeystore=$RUNNER_TEMP/app.jks" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # GITHUB_REF is refs/heads/main: the official app, as on a push to main.
+      - name: Release build under the version's name
+        run: |
+          ./gradlew --console=plain assembleRelease
+          sh "$RUNNER_TEMP/collect-apks.sh" release
+
+      - name: Promote
+        run: |
+          set -eu
+          read code shown < out/version.txt
+          git push origin "refs/tags/$VERSION"
+          gh release upload "$BUILD" out/bus-tracker.apk out/bus-tracker-emulator.apk -R "$GITHUB_REPOSITORY" --clobber
+          { cat "$RUNNER_TEMP/notes.md"; echo
+            echo "<sub>Build $NAME ($BUILD), versionCode $code</sub>"; } > notes.txt
+          gh release edit "$BUILD" -R "$GITHUB_REPOSITORY" --title "$VERSION" --notes-file notes.txt \
+            --prerelease=false --latest
+          echo "$BUILD ($NAME) is now version $VERSION; the app shows $shown"
+          { echo "## Version $VERSION"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Promoted pre-release | $BUILD ($NAME) |"
+            echo "| Name in the app | $shown |"
+            echo "| versionCode | $code |"
+            echo "| Release | $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$BUILD |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # The site shows the version parents can download, not what main is becoming: it is published
+  # only with a version, from its commit (Settings › Pages › Source: GitHub Actions, once).
+  site:
+    needs: promote
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.promote.outputs.version }}
+      - uses: actions/configure-pages@v5
+      # The Design page (site/design.html) shows the sketches from docs/ux.
+      - name: Site with the sketches
+        run: |
+          mkdir -p _site/design
+          cp -r site/. _site/
+          cp docs/ux/*.dc.html docs/ux/canvas.json _site/design/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

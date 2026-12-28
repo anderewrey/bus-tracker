@@ -12,7 +12,7 @@ changing a flow, an artboard or the navigation page.
 - **Minimal, not 1:1.** Only the app's own elements that matter to the flow. Nothing decorative:
   every extra element is more to maintain. Exact pixels, the status bar and real styling are out.
 - **Same screen in every step.** All phones in a flow show the same screen with the same blocks
-  (for Bus runs: Automatic start, the Pickup card, the Dropoff card); only what changes changes.
+  (for Bus runs: Automatic start, then the bus card with its Pickup and its Dropoff); only what changes changes.
   Never drop a block from one step and keep it in another.
 - **Off-topic UI is dimmed, not removed.** App elements present on the screen but not the subject
   (the header: Bus runs, then BusPlanner › · Schools & zones › · Settings ›) stay at 30 %

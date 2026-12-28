@@ -5,7 +5,7 @@ It runs entirely on the phone and needs no server.
 It logs in to BusPlanner, polls the bus position around each planned stop time, shows the bus on a map,
 and sends a dedicated notification when the bus enters zones drawn by the user.
 
-UX flow sketches (screens joined by the user's actions) are in [`docs/ux/`](docs/ux/README.md): views and navigation in Artboard 0.1 (§3, §5.1–5.3), the notifications in 0.2 (§7), a normal school day in 1.1 (§4, §5, §7), the Alarm switch in 1.2 (§5), Automatic start off in 1.3 (§5), the map in 1.4 (§4), per-run rules (Automatic start, each run's Watching days, the bell) in 1.5 (§5), the heads-up zone in 1.6 (§6.1), the School page in 1.7 (§5.3), and run cards that open the map in 1.8 (§3.1, §5.1). A change to one of these behaviours updates its artboard in the same pull request, following [`docs/ux/CONVENTIONS.md`](docs/ux/CONVENTIONS.md).
+UX flow sketches (screens joined by the user's actions) are in [`docs/ux/`](docs/ux/README.md): views and navigation in Artboard 0.1 (§3, §5.1–5.3), the notifications in 0.2 (§7), a normal school day in 1.1 (§4, §5, §7), the Alarm switch in 1.2 (§5), Automatic start off in 1.3 (§5), the map in 1.4 (§4), per-run rules (Automatic start, each run's Watching days, the bell) in 1.5 (§5), the heads-up zone in 1.6 (§6.1), the School page in 1.7 (§5.3), and the bus cards, whose runs open the map, in 1.8 (§3.1, §5.1). A change to one of these behaviours updates its artboard in the same pull request, following [`docs/ux/CONVENTIONS.md`](docs/ux/CONVENTIONS.md).
 
 How the BusPlanner portal works is in [`docs/PROTOCOL.md`](docs/PROTOCOL.md). Versions, signing, GitHub Actions and releases are in [`docs/RELEASING.md`](docs/RELEASING.md).
 
@@ -56,16 +56,17 @@ After the first successful login, the app scans the BusPlanner account:
 1. It lists the students from the dropdown.
 2. For each student, it selects them and reads ChildTransportInfo (§2.3).
 3. It groups the results into bus runs. Students who share a run share it in the app.
-4. It shows the list of bus runs, one card per run (Artboard 1.8).
+4. It shows the bus runs, one card per bus (Artboard 1.8). A bus makes only one run at a time, so its pickup and its dropoff share a card.
 
-**A run card** shows:
-- the title, e.g. "B101 · Pickup 7:33 AM", with today's BusPlanner notice in red at its end (§7.3), and "›" at the right;
-- the stop address;
+**A bus card** shows the bus, e.g. "B101", then each of its runs in a block of its own, as each opens its own pages:
+- the title, e.g. "Pickup 7:33 AM ›", with today's BusPlanner notice in red at its end (§7.3);
+- the stop address, always, because the pickup and the dropoff may be at different stops;
 - the run's own Watching days, only when they aren't Monday to Friday (e.g. "Mon, Wed, Fri");
-- while the run is watched, the status line (e.g. "1.1 km · This Street") and under it a small line "GPS 7:16:37 AM · checked 7:16:48 AM"; once watching has stopped, "Not watching";
-- the Alarm switch (a bell) at the right of its own row, with the watching status beside it ("Watching until 8:03 AM", "Rang 7:31 AM · watching until 8:03 AM", or "No days set").
+- while the run is watched, the status line (e.g. "1.1 km · This Street") and under it a small line "GPS 7:16:37 AM · checked 7:16:48 AM", then the watching status ("Watching until 8:03 AM", "Heads-up 7:24 AM · watching until 8:03 AM", "Rang 7:31 AM · watching until 8:03 AM");
+- "No days set", when it has none;
+- the Alarm switch (a bell) at the right (§5).
 
-A tap on the card opens the run's map; the bell keeps its own tap. The watching period's times are not on the card: they are on the run's page (§5.1).
+A tap on a run opens its map; the bell keeps its own tap. The watching period's times are not on the card: they are on the run's page (§5.1).
 
 ### 3.2 Rescans and schedule changes
 
@@ -135,7 +136,7 @@ The AM and PM runs of the same bus are separate runs, each with its own zones an
 - **Interval:** a fixed 30 s.
 - **On an expired session:** log in again silently, then carry on (§2.2).
 - **Map refresh = countdown ring** (top right of the map). While the run is watched, a ring empties over the 30 s until the next automatic check, with the seconds left in the middle; it spins during a check. A tap checks now, through the watching loop, and the 30 s start again from that tap. A tap during a check is ignored. When the run is not watched: a plain ↻; a tap checks once. Left of it, the run's Alarm switch with a bell in its thumb and no label.
-- **Bus position only while watched:** once a run's watching stops, its map shows no bus, and its card and map say `Not watching` instead of the status line; the run's stop and zones stay. Opening the map of a run not watched shows no bus either, even with a position in memory. A tap on ↻ there shows the bus and the line until the map is closed; on the next opening they are gone again. The rule is decided when the screen is drawn (`shownStatus`): watched, or the answer to a ↻ made since this map was opened. Nothing is erased, so a check that ends just after watching stopped can't bring the bus back. The Log keeps every reading.
+- **Bus position only while watched:** once a run's watching stops, its map shows no bus, its card shows no status line and its map says `Not watching` instead; the run's stop and zones stay. Opening the map of a run not watched shows no bus either, even with a position in memory. A tap on ↻ there shows the bus and the line until the map is closed; on the next opening they are gone again. The rule is decided when the screen is drawn (`shownStatus`): watched, or the answer to a ↻ made since this map was opened. Nothing is erased, so a check that ends just after watching stopped can't bring the bus back. The Log keeps every reading.
 
 ---
 
@@ -151,7 +152,7 @@ A watching period is the time span during which the app polls BusPlanner for one
   The app has no school-calendar information.
 - Zone setup is the user's responsibility. With "Alarm only after the heads-up" on (§6.1), a period that starts after the bus has passed the heads-up zone never rings the alarm. The option is off by default.
 
-**The Alarm switch.** The user decides one thing per run: "ring me for this run, yes or no". Watching is how the app does it, not a separate choice. One **Alarm** switch per run, on the run card and in the map header, always about the run's current or next period:
+**The Alarm switch.** The user decides one thing per run: "ring me for this run, yes or no". Watching is how the app does it, not a separate choice. One **Alarm** switch per run, beside the run on its bus card and in the map header, always about the run's current or next period:
 
 | When | On | Off |
 |---|---|---|
@@ -160,7 +161,7 @@ A watching period is the time span during which the app polls BusPlanner for one
 | After it rang | Keeps watching (the map stays live) until an end rule below | Off then on again = ring again |
 
 - No confirmation and no Undo bar: the switch shows its own state, and pressing it again undoes it.
-- The switch has a bell in its thumb and no label, on the card and on the map. On the card it sits on its own row, at the right. A short status shows left of it only while watching ("Watching until 8:03 AM", "Heads-up 7:24 AM · watching until 8:03 AM", "Rang 7:31 AM · watching until 8:03 AM") or when the run has no days ("No days set").
+- The switch has a bell in its thumb and no label, on the card and on the map. On the card it sits at the right of its run. The status under the run is in §3.1.
 - **Silence** (on the ringing alarm only) stops the sound; the app keeps watching. It never changes the switch.
 - **Stop watching** on the tracking notification turns the switch off.
 - There is no "watch now for an hour" outside a period. The map's ↻ ring checks the bus at any time; a late bus is covered by the notice hints (§7.3).
@@ -186,19 +187,19 @@ Once watching has ended, the run waits for its next watching period. Nothing res
 - Permissions: `USE_EXACT_ALARM` (granted at install, no prompt), plus `SCHEDULE_EXACT_ALARM` up to API 32. An exact alarm is what lets Android start the watching service in the background. If exact alarms are revoked, the alarm is inexact, and a refused start posts "watching didn't start" on the Bus alerts channel.
 - When the alarm fires, a run starts only if today is one of its days, it's inside its period, and it isn't already watched. Otherwise the skip is logged.
 - Days are per run, part of its configuration. They carry over on rescans and reset to Monday to Friday on "New configuration". They are set in two places: the **Watching days** section of each run's page (§5.1), and the **Watching days** page for all runs, opened from the Automatic start card.
-- **Global switch** (the Automatic start card, above the run cards), for holidays. Turning it off asks:
+- **Global switch** (the Automatic start card, above the bus cards), for holidays. Turning it off asks:
   - **Off:** off until it's turned back on.
   - **Off until…:** opens a date picker (tomorrow at the earliest, opens on next Monday). The runs start by themselves again on that day, and the switch comes back on by itself.
   - **Cancel**
 
   Per-run days are kept untouched while the switch is off. A run's Alarm switch can still be turned on for its next period.
-- The card's second line shows the days of all runs ("Mon–Fri", or "Custom per run" when they differ), after the off state when the switch is off. The whole card opens the **Watching days** page (its "All runs" view), like a run card opens its map, because the card reads as one block; the switch keeps its own action. On that page a day some runs have shows as mixed, and tapping it gives that day to every run.
+- The card's second line shows the days of all runs ("Mon–Fri", or "Custom per run" when they differ), after the off state when the switch is off. The whole card opens the **Watching days** page (its "All runs" view), because the card reads as one block; the switch keeps its own action. On that page a day some runs have shows as mixed, and tapping it gives that day to every run.
 - Known gap: when the phone is off or rebooting at the period start, that period doesn't start by itself. Opening the app during the period starts it.
 - Samsung: Battery must be "Unrestricted" for Bus Tracker, or One UI may put it to deep sleep and its alarms never fire.
 
 ### 5.1 Run configuration page
 
-Everything about one run, on one page. **Run setup ›** on the run's map opens it, as does a run line on the overview (§5.3); Back returns where it was opened from. The run card opens the map, not this page, because while waiting for the bus the map is what a parent wants. The card keeps what is needed quickly: the Alarm switch (§5). The global Automatic start switch stays on the run list.
+Everything about one run, on one page. **Run setup ›** on the run's map opens it, as does a run line on the overview (§5.3); Back returns where it was opened from. A run on its bus card opens the map, not this page, because while waiting for the bus the map is what a parent wants. The card keeps what is needed quickly: the Alarm switch (§5). The global Automatic start switch stays on the run list.
 
 **Title:** the bus and the planned stop, e.g. "B101 · Pickup 7:33 AM".
 
@@ -256,7 +257,7 @@ Opened from **BusPlanner ›** in the run list's header, beside **Settings ›**
 - **Account:** the portal and email, and **Log out**.
 - **Reload from BusPlanner:** **Reload**, with the last one: "Last: today 7:03 AM (daily) · no change" (or "by hand", "2 change(s)"). Changes found open the Changes screen. It also fetches today's notices.
 - **Schedule changes:** "N waiting · See changes ›", or "None waiting." The card on the run list stays.
-- Today's notices are not here: they show on each run's card (§7.3).
+- Today's notices are not here: they show beside each run on the bus cards (§7.3).
 
 ### 5.3 Overview page: schools, runs, zones
 
@@ -365,7 +366,7 @@ There is no decoration: no coloured icon, no map snapshot, nothing beyond what t
 - **Text:** `1.1 km · <street>`. The parts are:
   - the distance from the stop (can be turned off, §5.2)
   - the street name from the phone's built-in Geocoder (see **Street name** below)
-- **GPS time** (the raw fix time from the server, with no "X s ago"): under the status line, not with the street, on the run card and the map; not in the notifications. It shares one small line with the last check, and on the map with the watching status too: "GPS 7:16:37 AM · checked 7:16:48 AM · Watching until 8:03 AM". Each piece keeps its spaces unbroken, so a narrow screen wraps only between pieces, and a piece that starts a line has no "·" before it, so none ends a line either. A status made of several pieces ("Rang 7:30 AM · watching until 8:03 AM") is split into them, so a line is never cut inside "AM". In the map header only the title and the status line sit beside the Alarm switch and the ↻ ring; this small line and "Run setup ›" run under them, over the whole width.
+- **GPS time** (the raw fix time from the server, with no "X s ago"): under the status line, not with the street, on the bus card and the map; not in the notifications. It shares one small line with the last check, and on the map with the watching status too: "GPS 7:16:37 AM · checked 7:16:48 AM · Watching until 8:03 AM". Each piece keeps its spaces unbroken, so a narrow screen wraps only between pieces, and a piece that starts a line has no "·" before it, so none ends a line either. A status made of several pieces ("Rang 7:30 AM · watching until 8:03 AM") is split into them, so a line is never cut inside "AM". In the map header only the title and the status line sit beside the Alarm switch and the ↻ ring; this small line and "Run setup ›" run under them, over the whole width.
 - **Street name:** the street is a hint for the user, not a fact, so when the geocoder is ambiguous the app shows several names rather than judging finer and finer cases.
   - The app asks for 10 candidates (`getFromLocation(lat, lon, 10)`, `GEOCODER_CANDIDATES`) and measures how far each one's own position (a building, not the street) is from the bus. Among those with a street, the nearest sets d, and every street within d + 25 m (`STREET_MARGIN_M`) is shown, nearest first, each name once, joined by " / " (`This Street / That Street`). With no candidate that has a street and a position: the first candidate's address line before its first comma (a stop's name, e.g. `This St After That St`). Never a whole address line. Nothing is specific to one city.
   - Why: near a bus stop, Google's geocoder answers with the stop first, with no street; its order is not the distance order; and the streets that don't belong are among the farthest. Ranks 6 and 7 often hold an address nearer the bus than the first 5, so 10 candidates name the bus's street more often than 5.
@@ -388,16 +389,16 @@ There is no decoration: no coloured icon, no map snapshot, nothing beyond what t
 
 ### 7.3 Notice hints
 
-**All day on the run's card:** today's BusPlanner notice for a run shows in red at the end of its title, watched or not, from the time it is seen until the end of the day. The notices are fetched while watching (each round), when the app comes to the front, and after a reload; a failure keeps what is shown.
+**All day on the bus card:** today's BusPlanner notice for a run shows in red at the end of its title, watched or not, from the time it is seen until the end of the day. The notices are fetched while watching (each round), when the app comes to the front, and after a reload; a failure keeps what is shown.
 
 The app acts on what BusPlanner notices say, not only shows them. The newest notice for the run's bus (§2.4) is the one that counts.
 
 - **Delay extends the period.** `Action` "Delayed N minutes from original time" (any case, "Minutes" or "minutes") → the run's period end moves to the planned end + N minutes. A newer notice replaces the older one, so 15 then 30 gives +30, not +45. For example, a 7:03–8:03 period with a 30-minute delay runs to 8:33.
   - Applies to a run being watched when the notice is seen, if the notice was posted in the same half-day as the run (AM before noon, PM after), so a morning notice still listed at 14:00 doesn't stretch the afternoon run. Such a notice doesn't sound or show on the afternoon run either; it's logged.
   - The start isn't moved: watching earlier costs nothing.
-  - The status beside the Alarm switch shows the new end, e.g. "Watching until 8:33 AM" (the red title already says "delayed 30 minutes"). The Log records the change.
+  - The status under the run shows the new end, e.g. "Watching until 8:33 AM" (the red title already says "delayed 30 minutes"). The Log records the change.
   - An `Action` the app can't read (no number, hours, other wording) changes nothing; it still sounds as a notice and is logged in full.
-- **Shown on the run.** While a delay notice for the bus is listed, the run card's title gets " · delayed 30 minutes" appended in red, e.g. "B102 · Pickup 7:33 AM · **delayed 30 minutes**". The map header's title does the same. A notice the app can't read appends its `Action` text in red instead. No extra line.
+- **Shown on the run.** While a delay notice for the bus is listed, the run's title on its bus card gets " · delayed 30 minutes" appended in red, e.g. "Pickup 7:33 AM · **delayed 30 minutes**". The map header's title does the same. A notice the app can't read appends its `Action` text in red instead. No extra line.
 - **Cancelled bus:** not seen yet. When the format is known, decide whether it should turn watching off for that period.
 
 ---
@@ -434,8 +435,8 @@ The app acts on what BusPlanner notices say, not only shows them. The newest not
 - **From page to page** (`NavigationTest`): the whole app on the simulated phone, with empty maps: what each link and notification opens, and where Back leads.
 - **Whole mornings** (`SchoolMorningTest`), on the simulated phone with `FakePortal`: the app starts watching by itself, follows the bus, rings and stops, also when nobody answers, the session is lost, the bus is late or the user stops watching.
 - **Two buses** (`TwoBusesTest`): two children on two buses, watched at the same time; what happens to one run leaves the other alone.
-- **Trip replay workflow:** runs the trips on every push and shows the result on the run's page. CI runs them too.
-- **Coverage:** `./gradlew createDebugUnitTestCoverageReport` (JaCoCo) shows what no test reaches. The Trip replay workflow shows it per file (`scripts/coverage.py`). It is there to find gaps: no minimum to reach.
+- **In CI:** the run's page shows what the app decided on each trip.
+- **Coverage:** `./gradlew createDebugUnitTestCoverageReport` (JaCoCo) shows what no test reaches. CI shows it per file (`scripts/coverage.py`). It is there to find gaps: no minimum to reach.
 - **Made-up data only:** never positions, streets or schools from a real log.
 - **Not covered:** the maps, which need a real display, and what only a real phone does: the sound heard, Do Not Disturb, battery saving.
 
@@ -465,9 +466,9 @@ The app acts on what BusPlanner notices say, not only shows them. The newest not
 
 - **One word, "watching":** `Not watching`, `Watching until 8:08 AM`, "Watching period", "End of watching", "watching didn't start", the notification channel "Watching". The code names that mirror these labels follow (`WatchingDaysScreen`, `ACTION_STOP_WATCHING`, `WATCHING_CHANNEL`, whose channel id stays `tracking` since Android keeps channels by id); the Log, `MonitorService` and the rest of the internals say "monitoring".
 - **Stop watching** on the tracking notification; **Test alarm** for the alarm's test buttons (Debug, Settings, run page); **Reload from BusPlanner** for the rescan (one-way: "sync" would say both ways), on the BusPlanner page (§5.2.1); **Watching days** for the days views, so only the global switch is called "Automatic start".
-- **"›" on every card or row that opens something:** the run cards (they open the map), the Automatic start card, the rows of the overview and Settings' Debug row. **The run list's header:** the title "Bus runs", then "BusPlanner › · Schools & zones › · Settings ›" on the line under it, so the three fit on a phone.
+- **"›" on every card or row that opens something:** the runs on the bus cards (they open the map), the Automatic start card, the rows of the overview and Settings' Debug row. **The run list's header:** the title "Bus runs", then "BusPlanner › · Schools & zones › · Settings ›" on the line under it, so the three fit on a phone.
 - Known gap: turning the phone goes back to the run list.
-- **A run's own Watching days on its card** when they aren't the usual Mon–Fri ("Mon, Wed, Fri"); none shown for Mon–Fri, and "No days set" beside the bell when there are none. The three levels: Automatic start for every run (holidays), each run's Watching days for its own needs (afternoons only, a parent who takes some days), the bell for a one-off exception (Artboard 1.5).
+- **A run's own Watching days on its card** when they aren't the usual Mon–Fri ("Mon, Wed, Fri"); none shown for Mon–Fri, and "No days set" when there are none. The three levels: Automatic start for every run (holidays), each run's Watching days for its own needs (afternoons only, a parent who takes some days), the bell for a one-off exception (Artboard 1.5).
 - **Back** leaves a view; the zone editor keeps **Cancel**, as it drops a drawing.
 - **The map's header shows the watching status** ("Watching until 8:08 AM", "Rang 7:31 AM · watching"), like the card.
 - **"No vehicle" notification:** a tap opens the app (the run list).

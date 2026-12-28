@@ -43,7 +43,7 @@ fun AutoStartRow(runs: List<Run>, onDays: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
     val days = runs.map { it.days }.distinct().let { if (it.size <= 1) daysText(it.firstOrNull() ?: emptySet()) else "Custom per run" }
 
-    // The whole card opens the days page, like a run card opens its page; the switch keeps its own action.
+    // The whole card opens the days page; the switch keeps its own action.
     Card(onClick = onDays, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
