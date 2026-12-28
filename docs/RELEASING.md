@@ -84,6 +84,9 @@ key on both apps.
 `.github/workflows/release.yml`, only with its **Run workflow** button: makes an official version,
 then publishes the site as of that version (below).
 
+`.github/workflows/site.yml`: publishes the site, called by `release.yml` or with its own **Run
+workflow** button (below).
+
 ## Run workflow: making an official version
 
 There is no pre-release to make by hand before a version; only **Run workflow** to launch. Every
@@ -100,9 +103,11 @@ tested; the new versionCode makes the phone take it as an update. Next builds ar
   the release's APKs, renames it to the version, replaces its notes with the changelog's
   text (below), and makes it a full release, the latest one. About 3 minutes.
 - Then it publishes `site/`, with the sketches of `docs/ux`, on GitHub Pages from the version's
-  commit (Settings › Pages › Source: GitHub Actions, once). The site always shows the version
+  commit (Settings › Pages › Source: GitHub Actions, once). The site shows the version
   parents can download, so a change to it waits for the next version. If only this part
   or the changelog's fails, "Re-run failed jobs" on the run does it again.
+- To publish the site alone: Actions tab › Site › Run workflow. Its field is the version (empty: the
+  latest one), or `main` for a correction that can't wait and is true of the latest version.
 - It refuses a build that isn't a pre-release, a version tag that already exists, a build
   with nothing new in the changelog, or one made before the last version got its section there. When
   it refuses or the build fails, nothing is pushed or changed.

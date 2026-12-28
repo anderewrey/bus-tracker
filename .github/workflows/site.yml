@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: 2026 anderewrey
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Publishes the site (site/, with the sketches of docs/ux) on GitHub Pages: release.yml calls it with
+# each version, and "Run workflow" (Actions tab) publishes the site alone. docs/RELEASING.md.
+name: Site
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version (empty = latest, main = the site as it is now)"
+        required: false
+
+permissions:
+  contents: read
+
+# Settings › Pages › Source: GitHub Actions, once.
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      # A name per attempt: "Re-run failed jobs" keeps the files of the one before, and Pages refuses two of a name.
+      FILES: github-pages-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Which version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -eu
+          [ -n "$VERSION" ] || VERSION=$(git tag -l "[0-9]*" --sort=-v:refname | sed -n 1p)
+          git checkout -q "$VERSION" --
+          echo "Site of $VERSION, $(git log -1 --format='%h %s')" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/configure-pages@v5
+      # The Design page (site/design.html) shows the sketches from docs/ux.
+      - name: Site with the sketches
+        run: |
+          mkdir -p _site/design
+          cp -r site/. _site/
+          cp docs/ux/*.dc.html docs/ux/canvas.json _site/design/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          name: ${{ env.FILES }}
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.FILES }}

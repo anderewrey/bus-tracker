@@ -120,33 +120,16 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   # The site shows the version parents can download, not what main is becoming: it is published
-  # only with a version, from its commit (Settings › Pages › Source: GitHub Actions, once).
+  # with a version, from its commit.
   site:
     needs: promote
-    runs-on: ubuntu-latest
     permissions:
       contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: refs/tags/${{ needs.promote.outputs.version }}
-      - uses: actions/configure-pages@v5
-      # The Design page (site/design.html) shows the sketches from docs/ux.
-      - name: Site with the sketches
-        run: |
-          mkdir -p _site/design
-          cp -r site/. _site/
-          cp docs/ux/*.dc.html docs/ux/canvas.json _site/design/
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-      - id: deployment
-        uses: actions/deploy-pages@v4
+    uses: ./.github/workflows/site.yml
+    with:
+      version: ${{ needs.promote.outputs.version }}
 
   # On main as it is now: what was added after the released build stays under "Since last release".
   # The version is out already, so a failure here only leaves the changelog to fix.
