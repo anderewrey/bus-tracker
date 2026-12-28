@@ -13,6 +13,7 @@ What changed in each version. Each section is the text of that version's [releas
 ### Fixed
 
 - With two buses watched at the same time, one's alarm no longer stops when the other starts or ends.
+- Opening a notification shows the bus on the map even when the app was left on another page, such as Settings.
 
 ## 0.23
 

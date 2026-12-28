@@ -208,42 +208,38 @@ class NavigationTest {
         assertEquals(list, phoneBack())
     }
 
-    /** The app is already open, on a page of the runs. */
+    /** The app is already open, wherever the user left it; Back then leads to the run list. */
     @Test
-    fun aNotificationReplacesTheRunListAndTheMaps() {
-        open()
-        assertEquals(pickupMap, openNotification(runNotification))
-        phoneBack()
-        tap("Dropoff 2:39 PM")
-        assertEquals(pickupMap, openNotification(runNotification))
-        phoneBack()
-        tap("Dropoff 2:39 PM")
-        tap("Run setup ›")
-        assertEquals(pickupMap, openNotification(runNotification))
-        assertEquals("Changes", openNotification(changesNotification))
-        phoneBack()
-        tap("BusPlanner ›")
-        assertEquals(pickupMap, openNotification(runNotification))
-    }
-
-    /** Known gap: these pages stay in front, and the notification's page waits behind them. */
-    @Test
-    fun aNotificationStaysBehindTheOtherPages() {
+    fun aNotificationReplacesThePageLeftOpen() {
+        Store(app).changes = listOf(stopMoved)
         open()
         val paths = listOf(
+            emptyList(),
+            listOf("Pickup 7:33 AM", "Run setup ›"),
+            listOf("Dropoff 2:39 PM"),
+            listOf("Dropoff 2:39 PM", "Run setup ›", "Edit"),
+            listOf("See changes"),
+            listOf("BusPlanner ›"),
             listOf("Settings ›"),
             listOf("Settings ›", "Debug"),
             listOf("Schools & zones ›"),
             listOf("Schools & zones ›", "Sample School ›"),
+            listOf("Schools & zones ›", "Draw new zone"),
             listOf("Automatic start ›"),
         )
         for (links in paths) for ((notification, itsPage) in listOf(runNotification to pickupMap, changesNotification to "Changes")) {
-            val page = links.map { tap(it) }.last()
-            assertEquals(page, openNotification(notification))
-            repeat(links.size - 1) { phoneBack() }
-            assertEquals("behind $page", itsPage, phoneBack())
-            assertEquals(list, phoneBack())
+            links.forEach { tap(it) }
+            assertEquals("from $links", itsPage, openNotification(notification))
+            assertEquals("Back, from $links", list, phoneBack())
         }
+    }
+
+    /** The user tries the alarm's sound in Settings, then taps its notification. */
+    @Test
+    fun aTestAlarmLeavesThePageOpen() {
+        open()
+        tap("Settings ›")
+        assertEquals("Settings", openNotification(intent(EXTRA_RUN to "test")))
     }
 
     /** Known gap: turning the phone starts the app's pages again from the run list. */
