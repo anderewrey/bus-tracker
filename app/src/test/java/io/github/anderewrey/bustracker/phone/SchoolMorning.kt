@@ -76,6 +76,15 @@ internal fun morningRun(bus: String = "B101", time: String = "7:33 AM", child: S
     mainZone = "home", school = "Sample School", days = DayOfWeek.entries.toSet(),
 )
 
+/** Forgets what other tests left in memory. */
+internal fun forgetOtherTests(app: Application) {
+    Session.logout(app)
+    Session.setActive(emptySet())
+}
+
+/** Where Java finds the certificates to trust. */
+private const val TRUSTED = "javax.net.ssl.trustStore"
+
 /** The sound goes on until the user answers. */
 internal val Notification.rings get() = flags and Notification.FLAG_INSISTENT != 0
 
@@ -93,6 +102,7 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
     private val startIntent get() = startAlarm.operation!!
     private lateinit var service: ServiceController<MonitorService>
     private val realZone = TimeZone.getDefault()
+    private val realTrust: String? = System.getProperty(TRUSTED)
     private lateinit var day: LocalDate
 
     /** Titles of the notifications in the shade. */
@@ -113,6 +123,12 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
             val local = Instant.ofEpochMilli(startAlarm.triggerAtMs).atZone(ZoneId.systemDefault()).toLocalDateTime()
             return "${if (local.toLocalDate() == day) "today" else if (local.toLocalDate() == day.plusDays(1)) "tomorrow" else "$local"} ${local.toLocalTime()}"
         }
+
+    /** The app was just installed; it is 6:50 AM. */
+    fun justInstalled() {
+        clock("6:50")
+        forgetOtherTests(app)
+    }
 
     /** The user is logged in and [runs] are set up; it is 6:50 AM. */
     fun prepare(runs: List<Run>, zones: List<Zone>) {
@@ -231,6 +247,8 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
 
     override fun before() {
         Security.addProvider(PasswordSafe())
+        // For every test, as the app keeps a connection's list from one to the next.
+        System.setProperty(TRUSTED, FakePortal.trusted.path)
         // The simulated phone starts without a network.
         val network = ShadowNetworkCapabilities.newInstance()
         shadowOf(network).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -242,6 +260,7 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
         service.destroy()
         Security.removeProvider(PasswordSafe.NAME)
         TimeZone.setDefault(realZone)
+        if (realTrust == null) System.clearProperty(TRUSTED) else System.setProperty(TRUSTED, realTrust)
     }
 }
 
