@@ -133,10 +133,11 @@ not how it was done.
 
 ## Updates
 
-The official app (its own app ID, release build; test builds never) asks GitHub once a day, when
-it comes to the screen, for the latest full release
+The official app (its own app ID, release build) asks GitHub by itself once a day, when it comes to
+the screen, for the latest full release
 (`api.github.com/repos/anderewrey/bus-tracker/releases/latest`; pre-releases are never "latest").
-The request carries nothing about the user (User-Agent `BusTracker`).
+Test builds ask only from the Debug page (DESIGN.md §8, Updates). The request carries nothing about
+the user (User-Agent `BusTracker`).
 
 - A release is newer when its tag number (`build-N`, the versionCode of the pre-release it was
   promoted from) is above the installed versionCode. The installed official version, built again
