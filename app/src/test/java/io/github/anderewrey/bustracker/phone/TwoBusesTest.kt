@@ -5,7 +5,6 @@ package io.github.anderewrey.bustracker.phone
 
 import io.github.anderewrey.bustracker.MainActivity
 import io.github.anderewrey.bustracker.data.Run
-import io.github.anderewrey.bustracker.net.Student
 import io.github.anderewrey.bustracker.portal.FakePortal
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -14,7 +13,6 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.time.DayOfWeek
 
 /** Two children on two buses, at the same stop and school: what happens to one run leaves the other alone. */
 @RunWith(RobolectricTestRunner::class)
@@ -134,8 +132,5 @@ class TwoBusesTest {
     private fun prepare(vararg runs: Run) =
         phone.prepare(runs.toList(), listOf(home))
 
-    private fun run(bus: String, time: String) = Run(
-        "$bus AM", bus, "AM Pickup", time, "123 THIS ST", 44.7379, -63.3051, listOf(Student("child of $bus")),
-        mainZone = "home", school = "Sample School", days = DayOfWeek.entries.toSet(),
-    )
+    private fun run(bus: String, time: String) = morningRun(bus, time, child = "child of $bus")
 }

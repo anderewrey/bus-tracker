@@ -436,7 +436,8 @@ The app acts on what BusPlanner notices say, not only shows them. The newest not
 - **Notices** (`NoticesOfTheDayTest`) and **failed checks** (`CheckHealthTest`): one reading or check after the other, and what the app does at each.
 - **A simulated phone** (`phone/`, with Robolectric), on the oldest Android the app accepts and on a recent one: the notifications as Android gets them (ringing or sounding once, Silence, a tap, a swipe) and the app's own screens, tapped like a user would.
 - **From page to page** (`NavigationTest`): the whole app on the simulated phone, with empty maps: what each link and notification opens, and where Back leads.
-- **Whole mornings** (`SchoolMorningTest`), on the simulated phone with `FakePortal`: the app starts watching by itself, follows the bus, rings and stops, also when nobody answers, the session is lost, the bus is late or the user stops watching.
+- **Whole mornings** (`SchoolMorningTest`), on the simulated phone with `FakePortal`: the app starts watching by itself, follows the bus, rings and stops, also when nobody answers, the session is lost, the bus is late, BusPlanner has no vehicle, the phone was off or the user stops watching.
+- **A moved stop** (`MovedStopTest`): where the alarm rings before the parent answers, and after each answer.
 - **Two buses** (`TwoBusesTest`): two children on two buses, watched at the same time; what happens to one run leaves the other alone.
 - **In CI:** the run's page shows what the app decided on each trip.
 - **Coverage:** `./gradlew createDebugUnitTestCoverageReport` (JaCoCo) shows what no test reaches. CI shows it per file (`scripts/coverage.py`). It is there to find gaps: no minimum to reach.
