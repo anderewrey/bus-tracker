@@ -67,12 +67,8 @@ class ScreensTest {
         Session.init(app)
     }
 
-    /** What other tests left in memory. */
     @Before
-    fun forget() {
-        Session.logout(app)
-        Session.setActive(emptySet())
-    }
+    fun forget() = forgetOtherTests(app)
 
     /** The switch or box on the same line as [label]. */
     private fun switch(label: String) = screen.onNodeWithText(label).fetchSemanticsNode().boundsInRoot.center.y.let { y ->

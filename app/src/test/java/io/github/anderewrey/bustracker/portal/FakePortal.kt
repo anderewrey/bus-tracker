@@ -19,20 +19,24 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.rules.ExternalResource
+import java.io.File
 import java.net.URLDecoder
+import java.security.KeyStore
 
 /**
  * A made-up BusPlanner portal on this computer, answering like the real one (docs/PROTOCOL.md):
- * its login, the position of each child's bus, the day's notices and one child's stops. Tests change what it holds, then let the
- * app's own client talk to it.
+ * its login, the position of each child's bus, the day's notices and each child's stops. Tests change what it holds, then let the
+ * app's own client talk to it. With [https], its address can be typed on the login screen, which refuses http.
  */
-class FakePortal : ExternalResource() {
+class FakePortal(private val https: Boolean = false) : ExternalResource() {
     private val server = MockWebServer()
     /** The app's own client, on this portal. */
-    val client by lazy { BusPlannerClient(server.url("/").toString().trimEnd('/')) }
+    val client by lazy { BusPlannerClient("${if (https) "https" else "http"}://$HOST:${server.port}") }
 
     fun login() = client.login(USER, PASSWORD)
 
@@ -41,6 +45,8 @@ class FakePortal : ExternalResource() {
     /** When the portal last heard from the buses. */
     var updated = "7:24:30 AM"
     var stops: List<StopRow> = emptyList()
+    /** A child's own stops, when they aren't [stops]. */
+    val stopsOf = HashMap<String, List<StopRow>>()
     /** The rows of the Alerts page. */
     private val notices = ArrayList<JSONObject>()
 
@@ -65,6 +71,7 @@ class FakePortal : ExternalResource() {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = answer(request)
         }
+        if (https) server.useHttps(HandshakeCertificates.Builder().heldCertificate(certificate).build().sslSocketFactory())
         server.start()
     }
 
@@ -80,7 +87,7 @@ class FakePortal : ExternalResource() {
             // The real one answers without a login too.
             path == ALERTS_PATH -> MockResponse(body = "${noticesPage()}")
             !loggedIn -> redirect(LOGIN)
-            path == INFO_PAGE -> page(children() + stopRows())
+            path == INFO_PAGE -> page(children(form[STUDENTS_DDL]) + stopRows(form[STUDENTS_DDL] ?: buses.keys.first()))
             path == PAGE.substringBefore('?') -> if (MAP_REFRESH in form) refresh(form.getValue(STUDENTS_DDL)) else page(children(form[STUDENTS_DDL]))
             else -> MockResponse(code = 404)
         }
@@ -106,7 +113,8 @@ class FakePortal : ExternalResource() {
         "<option ${if (it == (selected ?: buses.keys.first())) "selected" else ""} value=\"$it\">A child</option>"
     }
 
-    private fun stopRows(): String {
+    private fun stopRows(child: String): String {
+        val stops = stopsOf[child] ?: stops
         val positions = JSONArray(stops.filter { it.lat != null }.map {
             JSONObject().put("Time", it.time).put("Description", it.location).put("Latitude", "${it.lat}").put("Longitude", "${it.lon}")
         })
@@ -124,6 +132,20 @@ class FakePortal : ExternalResource() {
         const val USER = "parent@example.com"
         const val PASSWORD = "made-up"
         const val CHILD = "child"
+        private const val HOST = "127.0.0.1"
+        private val certificate by lazy { HeldCertificate.Builder().addSubjectAlternativeName(HOST).build() }
+
+        /** The list of certificates that makes a phone trust the portal's. Not PKCS12: without a password, it would read as empty. */
+        val trusted: File by lazy {
+            val list = KeyStore.getInstance("JKS").apply {
+                load(null, null)
+                setCertificateEntry("portal", certificate.certificate)
+            }
+            File.createTempFile("portal", ".jks").apply {
+                deleteOnExit()
+                outputStream().use { list.store(it, CharArray(0)) }
+            }
+        }
         const val NO_VEHICLE = "Information about the vehicle is unavailable at this time."
     }
 }
