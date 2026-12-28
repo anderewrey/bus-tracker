@@ -4,6 +4,8 @@ What changed in each version. Each section is the text of that version's [releas
 
 ## Since last release
 
+## 0.25
+
 ### Improved
 
 - Opening any notification about a run stops its alarm.
