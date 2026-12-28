@@ -97,14 +97,15 @@ tested; the new versionCode makes the phone take it as an update. Next builds ar
 - Two fields, both optional: the build (`build-N`; empty: the latest pre-release) and the version
   (`0.23`; empty: the minor version after the last version tag, from `scripts/next-version.sh`).
 - It builds that commit again with the version tag on it, then pushes the annotated tag, replaces
-  the release's APKs, renames it to the version, replaces its notes with the version's section of
-  the changelog (below), and makes it a full release, the latest one. About 3 minutes.
+  the release's APKs, renames it to the version, replaces its notes with the changelog's
+  text (below), and makes it a full release, the latest one. About 3 minutes.
 - Then it publishes `site/`, with the sketches of `docs/ux`, on GitHub Pages from the version's
   commit (Settings › Pages › Source: GitHub Actions, once). The site always shows the version
-  parents can download, so a change to it waits for the next version. If only this part fails,
-  "Re-run failed jobs" on the run publishes it again.
-- It refuses a build that isn't a pre-release, a version tag that already exists, or a version
-  with nothing in the changelog. When it refuses or the build fails, nothing is pushed or changed.
+  parents can download, so a change to it waits for the next version. If only this part
+  or the changelog's fails, "Re-run failed jobs" on the run does it again.
+- It refuses a build that isn't a pre-release, a version tag that already exists, a build
+  with nothing new in the changelog, or one made before the last version got its section there. When
+  it refuses or the build fails, nothing is pushed or changed.
 - The fields' labels are fixed text in `release.yml` (GitHub can't compute them), so each
   pre-release's notes start with what Run workflow would make of it ("To make this build version
   0.23: Actions > Release > Run workflow, with empty fields while it is the latest pre-release, or
@@ -120,11 +121,13 @@ section is the text of its GitHub release, so it says what changed in the app,
 not how it was done.
 
 - The commit that makes a visible change also adds its line under `## Since last release`,
-  which the first such commit creates. Before a release, a commit renames it to the new version
-  (`## 0.24`), and the build to promote is made from that commit or a later one. Use the headings
-  **New**, **Improved** and **Fixed**, only those needed.
-- Run workflow takes the section from the commit it promotes (`scripts/release-notes.sh`), so a
-  correction to the text needs a new build, or an edit of the release on GitHub.
+  always the first section. Use the headings **New**, **Improved** and **Fixed**, only those
+  needed.
+- Run workflow takes that text from the commit it promotes (`scripts/release-notes.sh`), then moves
+  it, in a commit on `main`, to a section named after the version (`scripts/changelog-version.py`).
+  Lines added or reworded since that commit stay under `## Since last release`: delete the reworded
+  ones by hand.
+- To correct the text, make a new build, or edit both the GitHub release and the version's section.
 - One paragraph or list item is one line in the file: GitHub keeps line breaks in release notes.
 - The build and its versionCode go under the text, in small print.
 

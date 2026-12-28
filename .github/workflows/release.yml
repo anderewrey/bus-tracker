@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # "Run workflow" (Actions tab) promotes a tested pre-release of ci.yml to an official version: same
-# commit, built again under the version's name. Then it publishes the site as of that version.
+# commit, built again under the version's name. Then it publishes the site as of that version and
+# gives the version its section in the changelog.
 # docs/RELEASING.md.
 name: Release
 
@@ -61,9 +62,13 @@ jobs:
           if git rev-parse -q --verify "refs/tags/$VERSION" > /dev/null; then
             echo "::error::Tag $VERSION already exists"; exit 1
           fi
+          # A build from before the last version's changelog was moved would say it all again.
+          last=$(git tag -l "[0-9]*" --sort=-v:refname | head -n 1)
+          git show "$sha:CHANGELOG.md" | grep -qxF "## $last" \
+            || { echo "::error::$BUILD was built before CHANGELOG.md got its section $last: promote a later build"; exit 1; }
           # What the release will say, from that commit's changelog: nothing written, no version.
-          git show "$sha:CHANGELOG.md" | sh scripts/release-notes.sh "$VERSION" > "$RUNNER_TEMP/notes.md" \
-            || { echo "::error::Write a \"## $VERSION\" section in CHANGELOG.md first (docs/RELEASING.md, Release notes)"; exit 1; }
+          git show "$sha:CHANGELOG.md" | sh scripts/release-notes.sh > "$RUNNER_TEMP/notes.md" \
+            || { echo "::error::Nothing under \"Since last release\" in that build's CHANGELOG.md (docs/RELEASING.md, Release notes)"; exit 1; }
           name=$(gh release view "$BUILD" -R "$GITHUB_REPOSITORY" --json name --jq .name)
           # The tag is made here and pushed only once the build has worked.
           git config user.name "github-actions[bot]"
@@ -142,3 +147,27 @@ jobs:
           path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # On main as it is now: what was added after the released build stays under "Since last release".
+  # The version is out already, so a failure here only leaves the changelog to fix.
+  changelog:
+    needs: promote
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.promote.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - name: The version's section
+        run: |
+          set -euo pipefail
+          git show "$VERSION:CHANGELOG.md" | sh scripts/release-notes.sh | python3 scripts/changelog-version.py "$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Changelog of $VERSION"
+          git push origin HEAD:main \
+            || { echo "::error::Version $VERSION is out, but its changelog section isn't on main: run this job again"; exit 1; }
