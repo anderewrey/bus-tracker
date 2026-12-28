@@ -22,17 +22,23 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import io.github.anderewrey.bustracker.AppLog
+import io.github.anderewrey.bustracker.DebugScreen
 import io.github.anderewrey.bustracker.RunsScreen
 import io.github.anderewrey.bustracker.Session
+import io.github.anderewrey.bustracker.Updates
 import io.github.anderewrey.bustracker.data.AppSettings
 import io.github.anderewrey.bustracker.data.Run
 import io.github.anderewrey.bustracker.data.Store
 import io.github.anderewrey.bustracker.data.WORK_DAYS
 import io.github.anderewrey.bustracker.data.Zone
 import io.github.anderewrey.bustracker.data.ZoneRole
+import io.github.anderewrey.bustracker.net.LATEST_RELEASE_API
 import io.github.anderewrey.bustracker.ui.RunScreen
 import io.github.anderewrey.bustracker.ui.SettingsScreen
 import io.github.anderewrey.bustracker.ui.WatchingDaysScreen
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Before
@@ -123,6 +129,30 @@ class ScreensTest {
             listOf("Test: the bus entered the main zone", "Test: the bus entered the heads-up zone", "B101: Delayed 15 minutes from original time"),
             titles,
         )
+    }
+
+    /** Debug's button asks GitHub right away, even a second time the same day. The answer is in the log on the page. */
+    @Test
+    fun anUpdateCanBeCheckedByHand() {
+        val github = MockWebServer().apply { start() }
+        Updates.api = github.url("/").toString()
+        AppLog.clearScreen()
+        try {
+            screen.setContent { DebugScreen(onBack = {}) }
+            val answers = listOf(
+                MockResponse(body = """{"tag_name":"build-${Int.MAX_VALUE}","name":"9.0"}""") to "9.0 is out",
+                MockResponse(body = """{"tag_name":"build-0","name":"0.1"}""") to "up to date",
+                MockResponse(code = 500) to "error HTTP 500",
+            )
+            for ((response, answer) in answers) {
+                github.enqueue(response)
+                screen.onNodeWithText("Check for update").performClick()
+                screen.waitUntil(5_000) { screen.onAllNodesWithText("update check: $answer", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            }
+        } finally {
+            Updates.api = LATEST_RELEASE_API
+            github.close()
+        }
     }
 
     /** The heads-up zone can only be added once the run has a main zone. */
