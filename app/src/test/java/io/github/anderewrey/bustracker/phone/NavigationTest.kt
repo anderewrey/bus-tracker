@@ -7,6 +7,7 @@ import android.app.Application
 import android.content.Intent
 import android.os.Bundle
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.anderewrey.bustracker.MainActivity
@@ -139,6 +140,21 @@ class NavigationTest {
         assertEquals(dropoffMap, tap("Dropoff 2:39 PM"))
         bothBacks("Run setup ›", dropoffSetup, to = dropoffMap)
         assertEquals(list, phoneBack())
+    }
+
+    /** A new parent: the bell is on, but no zone is drawn or chosen yet. */
+    @Test
+    fun aRunWithoutAMainZoneLeadsToItsSetup() {
+        val noAlarm = "No alarm: set a main zone ›"
+        Store(app).autoStart = AutoStart()
+        morning.prepare(listOf(morningRun().copy(mainZone = null)), listOf(home))
+        open()
+        bothBacks(noAlarm, pickupSetup, to = list)
+        tap(noAlarm)
+        tap("Choose")
+        tap("Home zone")
+        assertEquals(list, tap("Back"))
+        screen.onNodeWithText(noAlarm).assertDoesNotExist()
     }
 
     /** A run's setup opened from there goes back there, not to its map. */

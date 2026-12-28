@@ -64,6 +64,7 @@ After the first successful login, the app scans the BusPlanner account:
 - the run's own Watching days, only when they aren't Monday to Friday (e.g. "Mon, Wed, Fri");
 - while the run is watched, the status line (e.g. "1.1 km · This Street") and under it a small line "GPS 7:16:37 AM · checked 7:16:48 AM", then the watching status ("Watching until 8:03 AM", "Heads-up 7:24 AM · watching until 8:03 AM", "Rang 7:31 AM · watching until 8:03 AM");
 - "No days set", when it has none;
+- "No alarm: set a main zone ›" in red, while its Alarm switch is on but it has no main zone. It opens the run's page (§5.1);
 - the Alarm switch (a bell) at the right (§5).
 
 A tap on a run opens its map; the bell keeps its own tap. The watching period's times are not on the card: they are on the run's page (§5.1).
@@ -199,7 +200,7 @@ Once watching has ended, the run waits for its next watching period. Nothing res
 
 ### 5.1 Run configuration page
 
-Everything about one run, on one page. **Run setup ›** on the run's map opens it, as does a run line on the overview (§5.3); Back returns where it was opened from. A run on its bus card opens the map, not this page, because while waiting for the bus the map is what a parent wants. The card keeps what is needed quickly: the Alarm switch (§5). The global Automatic start switch stays on the run list.
+Everything about one run, on one page. **Run setup ›** on the run's map opens it, as do a run line on the overview (§5.3) and the red line on its bus card (§3.1); Back returns where it was opened from. A run on its bus card opens the map, not this page, because while waiting for the bus the map is what a parent wants. The card keeps what is needed quickly: the Alarm switch (§5). The global Automatic start switch stays on the run list.
 
 **Title:** the bus and the planned stop, e.g. "B101 · Pickup 7:33 AM".
 

@@ -32,7 +32,7 @@ body{margin:0}
 .rf{width:18px;height:18px;border-radius:50%;border:2px solid #888;font-size:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 </style>
 </helmet>
-<div style="width:1290px;height:780px;box-sizing:border-box;padding:28px 32px;font-family:Inter,system-ui,sans-serif;background:#f6f6f4;display:flex;flex-direction:column;gap:18px">
+<div style="width:1290px;height:870px;box-sizing:border-box;padding:28px 32px;font-family:Inter,system-ui,sans-serif;background:#f6f6f4;display:flex;flex-direction:column;gap:18px">
 <div style="font-size:20px;font-weight:600">Bus runs: one card per bus; a tap on a run opens its map; the setup is one step further</div>
 
 <div class="h2">Row 1.8.1 · From the card to the map, and on to the setup</div>
@@ -48,7 +48,7 @@ body{margin:0}
 <div class="run"><div><b>Pickup 7:33 AM ›</b><span class="mut">123 This Street</span><span>1.1 km · This Street</span><span class="mut"><span style="white-space:nowrap">GPS 7:12</span><br><span style="white-space:nowrap">checked 7:12:40 AM</span></span><span class="mut">Watching until 8:08</span></div><span class="sw"></span></div>
 <div class="run dim"><div><b>Dropoff 2:39 PM ›</b><span class="mut">123 This Street</span></div><span class="sw"></span></div></div>
 </div>
-<div class="cap"><b>The run list.</b> A bus makes one run at a time: its pickup and its dropoff share a card. A tap on a run opens its map: it is what a parent wants while waiting. The bell keeps its own tap. The links sit under the title, so the three fit on a phone.</div>
+<div class="cap"><b>The run list.</b> A bus makes one run at a time: its pickup and its dropoff share a card. A tap on a run opens its map: it is what a parent wants while waiting. The bell keeps its own tap. A run whose bell is on without a main zone says so in red, <b>No alarm: set a main zone ›</b>, which opens its page. The links sit under the title, so the three fit on a phone.</div>
 </div>
 
 <div class="ar"><b>tap the pickup</b><span style="font-size:22px">→</span></div>
@@ -100,7 +100,7 @@ body{margin:0}
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1290,"height":780}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1290,"height":870}}'>
 class Component extends DCLogic {
 renderVals() { return {}; }
 }

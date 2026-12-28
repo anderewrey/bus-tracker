@@ -53,6 +53,7 @@ class MovedStopTest {
     fun theSameConfigurationKeepsItsZone() {
         theStopMoves(home, corner)
         answer("Keep same configuration")
+        openSetup()
         screen.onNodeWithText("Home zone: the alarm rings when the bus enters it.").performScrollTo()
         phone.check("7:32", atTheStop)
         assertEquals(listOf("B101 entered Home zone"), phone.ringing)
@@ -62,6 +63,7 @@ class MovedStopTest {
     fun aNewConfigurationRingsAtTheNewStop() {
         theStopMoves(home, corner)
         answer("New configuration")
+        openSetup()
         screen.onNodeWithText("Corner zone: the alarm rings when the bus enters it.").performScrollTo()
         phone.check("7:30", atTheStop)
         assertEquals("the past stop", nothing, phone.ringing)
@@ -69,11 +71,12 @@ class MovedStopTest {
         assertEquals(listOf("B101 entered Corner zone"), phone.ringing)
     }
 
-    /** No zone is around the new stop yet: the run's page says that no alarm will ring. */
+    /** No zone is around the new stop yet: the run list says that no alarm will ring. */
     @Test
     fun aNewConfigurationWithoutAZoneHasNoAlarm() {
         theStopMoves(home)
         answer("New configuration")
+        screen.tap("No alarm: set a main zone ›")
         screen.onNodeWithText("None: no alarm for this run.").performScrollTo()
         phone.check("7:30", atTheStop)
         phone.check("7:32", newStop)
@@ -92,13 +95,16 @@ class MovedStopTest {
         assertEquals("THAT ST & THE OTHER ST", Session.runs.value.single().address)
     }
 
-    /** The parent opens the notification, taps [button], then goes to the run's setup. */
+    private fun openSetup() {
+        screen.tap("Pickup 7:33 AM")
+        screen.tap("Run setup ›")
+    }
+
+    /** The parent opens the notification, taps [button], then goes back to the run list. */
     private fun answer(button: String) {
         app = ActivityScenario.launch(phone.opens("Bus schedule changed"))
         assertEquals("Changes", screen.page())
         screen.tap(button)
-        screen.tap("Back")
-        screen.tap("Pickup 7:33 AM")
-        screen.tap("Run setup ›")
+        assertEquals("Bus runs", screen.tap("Back"))
     }
 }

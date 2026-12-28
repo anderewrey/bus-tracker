@@ -33,6 +33,7 @@ import io.github.anderewrey.bustracker.data.Store
 import io.github.anderewrey.bustracker.data.WORK_DAYS
 import io.github.anderewrey.bustracker.data.Zone
 import io.github.anderewrey.bustracker.data.ZoneRole
+import io.github.anderewrey.bustracker.data.ZoneStore
 import io.github.anderewrey.bustracker.net.LATEST_RELEASE_API
 import io.github.anderewrey.bustracker.ui.RunScreen
 import io.github.anderewrey.bustracker.ui.SettingsScreen
@@ -176,12 +177,15 @@ class ScreensTest {
 
     private fun runsScreen(onOpenMap: (Run) -> Unit = {}) = screen.setContent {
         val runs by Session.runs.collectAsState()
-        RunsScreen(runs, changes = 0, onShowChanges = {}, onOpenMap = onOpenMap, onWatchingDays = {}, onBusPlanner = {}, onOverview = {}, onSettings = {})
+        RunsScreen(runs, changes = 0, onShowChanges = {}, onOpenMap = onOpenMap, onSetup = {}, onWatchingDays = {}, onBusPlanner = {}, onOverview = {}, onSettings = {})
     }
 
     /** One card per bus, two buses on one screen; each run keeps its own stop, which may differ. */
     @Test
     fun theRunsOfABusShareItsCard() {
+        ZoneStore(app).zones = listOf(home)
+        val am = am.copy(mainZone = home.id)
+        val pm = pm.copy(mainZone = home.id)
         save(am, am.copy(key = "B102 AM", bus = "B102", time = "7:48 AM"), pm.copy(address = "THIS ST & THAT ST"), pm.copy(key = "B102 PM", bus = "B102", time = "2:54 PM"))
         runsScreen()
         val shown = listOf("B101", "Pickup 7:33 AM", "123 THIS ST", "Dropoff 2:39 PM", "THIS ST & THAT ST", "B102", "Pickup 7:48 AM", "Dropoff 2:54 PM")
@@ -201,7 +205,7 @@ class ScreensTest {
         assertEquals(listOf("B101 PM", "B101 AM"), opened.map { it.key })
     }
 
-    /** One bell off leaves the other on, and opens no map. */
+    /** One bell off leaves the other on, and opens no map. Without a main zone, only the one on says that nothing will ring. */
     @Test
     fun eachRunHasItsOwnBell() {
         save(am, pm)
@@ -210,6 +214,7 @@ class ScreensTest {
         switch("Pickup 7:33 AM").assertIsOn().performClick()
         screen.waitForIdle()
         switch("Pickup 7:33 AM").assertIsOff()
+        screen.onAllNodesWithText("No alarm: set a main zone ›").assertCountEquals(1)
         switch("Dropoff 2:39 PM").assertIsOn()
         assertEquals(setOf("B101 AM"), Session.choices.value.skipped.keys)
         switch("Dropoff 2:39 PM").performClick()
