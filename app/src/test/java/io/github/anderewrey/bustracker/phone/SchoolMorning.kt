@@ -60,6 +60,12 @@ import javax.crypto.spec.SecretKeySpec
 /** Around the stop of the made-up runs. */
 internal val home = Zone("home", "Home zone", ZoneRole.MAIN, listOf(44.7365 to -63.3065, 44.7393 to -63.3065, 44.7393 to -63.3028, 44.7365 to -63.3028))
 
+/** Where the bus is. */
+internal val onItsWay = 44.7388 to -63.3168
+internal val atTheStop = 44.7384 to -63.3055
+internal val pastTheStop = 44.7420 to -63.3010
+internal val atSchool = 44.7440 to -63.2990
+
 /** The sound goes on until the user answers. */
 internal val Notification.rings get() = flags and Notification.FLAG_INSISTENT != 0
 
@@ -95,14 +101,14 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
         }
 
     /** The user is logged in and [runs] are set up; it is 6:50 AM. */
-    fun prepare(runs: List<Run>, zones: List<Zone>, school: SchoolFix) {
+    fun prepare(runs: List<Run>, zones: List<Zone>) {
         clock("6:50")
         Store(app).saveLogin(portal.client.base, FakePortal.USER, FakePortal.PASSWORD)
         Store(app).runs = runs
         // No rescan during the trip.
         Store(app).lastScan = day
         ZoneStore(app).zones = zones
-        SchoolStore(app).fixes = mapOf(school.name to school)
+        SchoolStore(app).fixes = mapOf("Sample School" to SchoolFix("Sample School", atSchool.first, atSchool.second))
         Session.init(app)
         Scheduler.reschedule(app)
     }
@@ -168,9 +174,13 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
         runService()
     }
 
-    /** The user clears the notification titled [title]. */
-    fun clear(title: String) = manager.activeNotifications
-        .single { it.notification.extras.getString(Notification.EXTRA_TITLE) == title }.let { manager.cancel(it.tag, it.id) }
+    /** The user clears the notification titled [title]: Android removes it, then tells the app if it asked. */
+    fun clear(title: String) {
+        val cleared = manager.activeNotifications.single { it.notification.extras.getString(Notification.EXTRA_TITLE) == title }
+        manager.cancel(cleared.tag, cleared.id)
+        cleared.notification.deleteIntent?.send()
+        runService()
+    }
 
     /** Gives the service what the app asked it: the simulated phone only notes it. */
     @Suppress("DEPRECATION")

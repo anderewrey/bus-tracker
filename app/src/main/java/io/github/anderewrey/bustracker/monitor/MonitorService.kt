@@ -41,8 +41,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
 
 const val EXTRA_RUN = "run"
-/** On the intent that opens the app from a ringing main-zone alarm: opening it silences it. */
-const val EXTRA_SILENCE = "silence"
 const val EXTRA_SCREEN = "screen"
 const val SCREEN_CHANGES = "changes"
 const val SCREEN_RUNS = "runs"
@@ -101,15 +99,16 @@ private fun serviceIntent(context: Context, action: String, key: String): Pendin
  * goes on.
  */
 fun zoneAlert(context: Context, key: String, title: String, text: String): Notification {
-    val open = openAppIntent(context, runNotificationId(key)) { putExtra(EXTRA_RUN, key).putExtra(EXTRA_SILENCE, true) }
+    val open = openAppIntent(context, runNotificationId(key)) { putExtra(EXTRA_RUN, key) }
+    val silence = serviceIntent(context, MonitorService.ACTION_SILENCE, key)
     val b = Notification.Builder(context, channelId(context, Ringing.MAIN_ZONE))
         .setSmallIcon(R.drawable.ic_bus)
         .setContentTitle(title)
         .setContentText(text)
         .setContentIntent(open)
-        .setDeleteIntent(serviceIntent(context, MonitorService.ACTION_DISMISSED, key))
+        .setDeleteIntent(silence)
         .addAction(Notification.Action.Builder(null, "Open map", open).build())
-        .addAction(Notification.Action.Builder(null, "Silence", serviceIntent(context, MonitorService.ACTION_SILENCE, key)).build())
+        .addAction(Notification.Action.Builder(null, "Silence", silence).build())
     // Do Not Disturb lets alarms through; the channel's sound is an alarm too (Channels.kt).
     if (AppSettings(context).quietOverride) b.setCategory(Notification.CATEGORY_ALARM)
     val n = b.build()
@@ -272,18 +271,15 @@ class MonitorService : Service() {
             ACTION_STOP_WATCHING -> if (key != null) {
                 if (run != null) Session.setAlarm(this, run, false) else stop(key, "turned off from the notification", byUser = true)
             }
+            // Silence, or the run's notification opened or cleared (swipe, Clear all): a ringing alarm
+            // is answered, the tracking line comes back and watching goes on.
             ACTION_SILENCE -> if (key != null) {
-                backToTracking(key, run)
-                AppLog.log("$key: alarm silenced, monitoring goes on")
-            }
-            // The run's notification cleared by the user (swipe, Clear all): watching goes on and it
-            // comes back; if it was ringing, clearing it answers the alarm.
-            ACTION_DISMISSED -> if (key != null) {
-                if (ringing.contains(key)) AppLog.log("$key: alarm cleared, monitoring goes on")
+                if (ringing.contains(key)) AppLog.log("$key: alarm answered, monitoring goes on")
                 backToTracking(key, run)
             }
         }
-        if (watchers.isEmpty()) stopSelf()
+        // Not when a start is on its way, as when a notification opens the app in the middle of a period.
+        if (watchers.isEmpty()) stopSelf(startId)
         return START_NOT_STICKY
     }
 
@@ -560,13 +556,13 @@ class MonitorService : Service() {
         val open = openAppIntent(this, run.key.hashCode()) { putExtra(EXTRA_RUN, run.key) }
         val stopWatching = serviceIntent(this, ACTION_STOP_WATCHING, run.key)
         // Cleared by the user (Android 14+ lets them): it comes back, watching goes on.
-        val dismissed = serviceIntent(this, ACTION_DISMISSED, run.key)
+        val silence = serviceIntent(this, ACTION_SILENCE, run.key)
         return Notification.Builder(this, WATCHING_CHANNEL)
             .setSmallIcon(R.drawable.ic_bus)
             .setContentTitle(status.reading?.runLabel ?: run.key)
             .setContentText(status.line)
             .setContentIntent(open)
-            .setDeleteIntent(dismissed)
+            .setDeleteIntent(silence)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
@@ -592,7 +588,6 @@ class MonitorService : Service() {
         const val ACTION_STOP = "io.github.anderewrey.bustracker.STOP"
         const val ACTION_SILENCE = "io.github.anderewrey.bustracker.SILENCE"
         const val ACTION_STOP_WATCHING = "io.github.anderewrey.bustracker.STOP_WATCHING"
-        const val ACTION_DISMISSED = "io.github.anderewrey.bustracker.DISMISSED"
 
         fun start(context: Context, key: String) {
             context.startForegroundService(
@@ -600,7 +595,7 @@ class MonitorService : Service() {
             )
         }
 
-        /** The app was opened from the run's ringing alarm: that answers it. */
+        /** The app was opened from one of the run's notifications: that answers its alarm. */
         fun silence(context: Context, key: String) {
             context.startService(Intent(context, MonitorService::class.java).setAction(ACTION_SILENCE).putExtra(EXTRA_RUN, key))
         }
