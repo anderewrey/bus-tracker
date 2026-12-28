@@ -4,6 +4,8 @@ What changed in each version. Each section is the text of that version's [releas
 
 ## Since last release
 
+## 0.24
+
 ### Improved
 
 - One card per bus, with its pickup and its dropoff, so two buses fit on the screen.
