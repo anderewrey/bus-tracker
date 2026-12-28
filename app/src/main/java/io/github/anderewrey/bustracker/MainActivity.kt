@@ -43,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -68,6 +69,7 @@ import io.github.anderewrey.bustracker.monitor.EXTRA_SCREEN
 import io.github.anderewrey.bustracker.monitor.EXTRA_SILENCE
 import io.github.anderewrey.bustracker.monitor.MonitorService
 import io.github.anderewrey.bustracker.monitor.SCREEN_CHANGES
+import io.github.anderewrey.bustracker.monitor.SCREEN_RUNS
 import io.github.anderewrey.bustracker.ui.ChangesScreen
 import io.github.anderewrey.bustracker.ui.ImportRow
 import io.github.anderewrey.bustracker.ui.RunScreen
@@ -92,8 +94,8 @@ import kotlinx.coroutines.launch
 import androidx.lifecycle.lifecycleScope
 
 class MainActivity : ComponentActivity() {
-    /** What opened the app: its icon, or the last notification. */
-    private val opened = mutableStateOf<Intent?>(null)
+    /** The pages open above the run list, the last one shown. */
+    private val pages = mutableStateOf(emptyList<Page>())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -107,14 +109,12 @@ class MainActivity : ComponentActivity() {
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
-        opened.value = intent
+        // Started again by Android, the app shows the run list: the notification was already opened.
+        if (savedInstanceState == null) pages.value = pagesOf(intent).orEmpty()
         silenceIfAsked(intent)
         setContent {
             MaterialTheme {
-                Surface(Modifier.fillMaxSize()) {
-                    // A notification's page replaces whatever page the app was left on.
-                    key(opened.value) { App(opened.value) }
-                }
+                Surface(Modifier.fillMaxSize()) { App(pages) }
             }
         }
     }
@@ -140,106 +140,78 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         silenceIfAsked(intent)
-        // A test alarm is about no run: the app stays where it is.
-        if (intent.opensChanges || Session.runs.value.any { it.key == intent.getStringExtra(EXTRA_RUN) }) opened.value = intent
+        // Where a notification leads replaces the pages left open.
+        pagesOf(intent)?.let { pages.value = it }
     }
 }
 
-private val Intent.opensChanges get() = getStringExtra(EXTRA_SCREEN) == SCREEN_CHANGES
+private enum class View { MAP, SETUP, CHANGES, WATCHING_DAYS, BUSPLANNER, OVERVIEW, SCHOOL, SETTINGS, DEBUG }
 
-/** The app's pages, starting on the one [opened] asks for. */
+/** A page open above the run list: a [view], and the run's key or the school's name it is about. */
+private data class Page(val view: View, val about: String = "")
+
+/** Where a notification leads: a run's map, Changes or the run list. Null for the app's icon or a test alarm. */
+private fun pagesOf(intent: Intent): List<Page>? = when (intent.getStringExtra(EXTRA_SCREEN)) {
+    SCREEN_CHANGES -> listOf(Page(View.CHANGES))
+    SCREEN_RUNS -> emptyList()
+    else -> intent.getStringExtra(EXTRA_RUN)?.takeIf { key -> Session.runs.value.any { it.key == key } }?.let { listOf(Page(View.MAP, it)) }
+}
+
+/** The app's pages, from the [opened] ones. A link adds a page, Back removes the last one. */
 @Composable
-private fun App(opened: Intent?) {
+private fun App(opened: MutableState<List<Page>>) {
     val context = LocalContext.current
-    val store = remember { Store(context) }
-    var loggedIn by remember { mutableStateOf(store.hasLogin) }
+    var saved by opened
+    var loggedIn by remember { mutableStateOf(Store(context).hasLogin) }
     val runs by Session.runs.collectAsState()
     val changes by Session.changes.collectAsState()
+    // Without a login or without its run, a page has nothing to show.
+    val pages = saved.filter { page ->
+        when (page.view) {
+            View.MAP, View.SETUP -> runs.any { it.key == page.about }
+            View.DEBUG -> true
+            else -> loggedIn
+        }
+    }
+    fun open(view: View, about: String = "") { saved = pages + Page(view, about) }
+    val back = { saved = pages.dropLast(1) }
+    val imported = { loggedIn = Store(context).hasLogin }
 
-    var openRun by remember { mutableStateOf(opened?.getStringExtra(EXTRA_RUN)) }
-    var showChanges by remember { mutableStateOf(opened?.opensChanges == true) }
-    var showDebug by remember { mutableStateOf(false) }
-    var pageKey by remember { mutableStateOf<String?>(null) }
-    var showSettings by remember { mutableStateOf(false) }
-    var showBusPlanner by remember { mutableStateOf(false) }
-    var watchingDays by remember { mutableStateOf(false) }
-    var showOverview by remember { mutableStateOf(false) }
-    var schoolName by remember { mutableStateOf<String?>(null) }
-
-    val mapRun = runs.firstOrNull { it.key == openRun }
-    val pageRun = runs.firstOrNull { it.key == pageKey }
-    when {
-        showDebug -> {
-            BackHandler { showDebug = false }
-            DebugScreen { showDebug = false }
-        }
-        // Above the map: its "Run setup ›" opens it, and Back returns to the map.
-        pageRun != null -> {
-            BackHandler { pageKey = null }
-            RunScreen(pageRun, onBack = { pageKey = null }, onChanges = {
-                pageKey = null
-                openRun = null
-                showOverview = false
-                showSettings = false
-                showChanges = true
-            })
-        }
-        watchingDays && loggedIn -> {
-            BackHandler { watchingDays = false }
-            WatchingDaysScreen(runs) { watchingDays = false }
-        }
-        !loggedIn -> LoginScreen(onDebug = { showDebug = true }, onImported = { loggedIn = Store(context).hasLogin }) { loggedIn = true }
-        schoolName != null -> {
-            BackHandler { schoolName = null }
-            SchoolScreen(schoolName!!) { schoolName = null }
-        }
-        showOverview -> {
-            BackHandler { showOverview = false }
-            OverviewScreen(
-                onBack = { showOverview = false },
-                onChanges = {
-                    showOverview = false
-                    showSettings = false
-                    showChanges = true
-                },
-                onSchool = { schoolName = it },
-                onRun = { pageKey = it.key },
-            )
-        }
-        showSettings -> {
-            BackHandler { showSettings = false }
-            SettingsScreen(onBack = { showSettings = false }, onDebug = { showDebug = true }, onImported = { loggedIn = Store(context).hasLogin })
-        }
-        showBusPlanner && !showChanges -> {
-            BackHandler { showBusPlanner = false }
-            BusPlannerScreen(onBack = { showBusPlanner = false }, onShowChanges = { showChanges = true }, onLogout = {
+    BackHandler(enabled = pages.isNotEmpty(), onBack = back)
+    val page = pages.lastOrNull()
+    key(page) {
+        when (page?.view) {
+            View.MAP -> MapScreen(runs.first { it.key == page.about }, onSetup = { open(View.SETUP, page.about) }, onBack = back)
+            View.SETUP -> RunScreen(runs.first { it.key == page.about }, onBack = back, onChanges = { open(View.CHANGES) })
+            View.CHANGES -> ChangesScreen(changes, onBack = back)
+            View.WATCHING_DAYS -> WatchingDaysScreen(runs, onBack = back)
+            View.BUSPLANNER -> BusPlannerScreen(onBack = back, onShowChanges = { open(View.CHANGES) }, onLogout = {
                 runs.forEach { MonitorService.stop(context, it.key) }
                 Session.logout(context)
-                showBusPlanner = false
-                showSettings = false
-                showOverview = false
-                schoolName = null
+                saved = emptyList()
                 loggedIn = false
             })
+            View.OVERVIEW -> OverviewScreen(
+                onBack = back,
+                onChanges = { open(View.CHANGES) },
+                onSchool = { open(View.SCHOOL, it) },
+                onRun = { open(View.SETUP, it.key) },
+            )
+            View.SCHOOL -> SchoolScreen(page.about, onBack = back)
+            View.SETTINGS -> SettingsScreen(onBack = back, onDebug = { open(View.DEBUG) }, onImported = imported)
+            View.DEBUG -> DebugScreen(onBack = back)
+            null if !loggedIn -> LoginScreen(onDebug = { open(View.DEBUG) }, onImported = imported) { loggedIn = true }
+            null -> RunsScreen(
+                runs = runs,
+                changes = changes.size,
+                onShowChanges = { open(View.CHANGES) },
+                onOpenMap = { open(View.MAP, it.key) },
+                onWatchingDays = { open(View.WATCHING_DAYS) },
+                onBusPlanner = { open(View.BUSPLANNER) },
+                onOverview = { open(View.OVERVIEW) },
+                onSettings = { open(View.SETTINGS) },
+            )
         }
-        mapRun != null -> {
-            BackHandler { openRun = null }
-            MapScreen(mapRun, onSetup = { pageKey = mapRun.key }) { openRun = null }
-        }
-        showChanges -> {
-            BackHandler { showChanges = false }
-            ChangesScreen(changes) { showChanges = false }
-        }
-        else -> RunsScreen(
-            runs = runs,
-            changes = changes.size,
-            onShowChanges = { showChanges = true },
-            onOpenMap = { openRun = it.key },
-            onWatchingDays = { watchingDays = true },
-            onBusPlanner = { showBusPlanner = true },
-            onOverview = { showOverview = true },
-            onSettings = { showSettings = true },
-        )
     }
 }
 
