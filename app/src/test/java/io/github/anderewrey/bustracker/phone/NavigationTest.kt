@@ -5,6 +5,7 @@ package io.github.anderewrey.bustracker.phone
 
 import android.app.Application
 import android.content.Intent
+import android.os.Bundle
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
@@ -29,15 +30,21 @@ import io.github.anderewrey.bustracker.data.ZoneStore
 import io.github.anderewrey.bustracker.monitor.EXTRA_RUN
 import io.github.anderewrey.bustracker.monitor.EXTRA_SCREEN
 import io.github.anderewrey.bustracker.monitor.SCREEN_CHANGES
+import io.github.anderewrey.bustracker.data.SchoolFix
+import io.github.anderewrey.bustracker.net.Student
+import io.github.anderewrey.bustracker.data.ZoneRole
+import io.github.anderewrey.bustracker.net.StopRow
+import io.github.anderewrey.bustracker.portal.FakePortal
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import java.security.Security
+import java.time.DayOfWeek
 import java.time.LocalDateTime
 
 /**
@@ -48,6 +55,10 @@ import java.time.LocalDateTime
 class NavigationTest {
     @get:Rule
     val screen = createEmptyComposeRule()
+    @get:Rule(order = 0)
+    val portal = FakePortal()
+    @get:Rule(order = 1)
+    val morning = SchoolMorning(portal)
     private val app: Application get() = RuntimeEnvironment.getApplication()
     private lateinit var phone: ActivityScenario<MainActivity>
 
@@ -64,7 +75,6 @@ class NavigationTest {
 
     @Before
     fun loggedIn() {
-        Security.addProvider(PasswordSafe())
         // What other tests left in memory.
         Session.logout(app)
         Session.setActive(emptySet())
@@ -79,7 +89,6 @@ class NavigationTest {
     @After
     fun close() {
         phone.close()
-        Security.removeProvider(PasswordSafe.NAME)
     }
 
     private fun intent(vararg extras: Pair<String, String>) = Intent(app, MainActivity::class.java).apply { extras.forEach { (name, value) -> putExtra(name, value) } }
@@ -182,7 +191,6 @@ class NavigationTest {
         bothBacks("Debug", "Debug", to = "Settings")
     }
 
-    /** Opened from the BusPlanner page, the changes come back to it; from anywhere else, to the run list. */
     @Test
     fun theChangesOpenFromEveryPageThatMentionsThem() {
         Store(app).changes = listOf(stopMoved)
@@ -191,12 +199,11 @@ class NavigationTest {
         bothBacks("See changes ›", "Changes", to = "BusPlanner")
         phoneBack()
         tap("Schools & zones ›")
-        assertEquals("Changes", tap("choose a configuration ›"))
-        assertEquals(list, phoneBack())
+        bothBacks("choose a configuration ›", "Changes", to = overview)
+        phoneBack()
         tap("Pickup 7:33 AM")
         tap("Run setup ›")
-        assertEquals("Changes", tap("choose a configuration ›"))
-        assertEquals(list, phoneBack())
+        bothBacks("choose a configuration ›", "Changes", to = pickupSetup)
     }
 
     @Test
@@ -234,6 +241,67 @@ class NavigationTest {
         }
     }
 
+    /** The night before a day with a bus, watched from 7:03. */
+    private fun aSchoolDay() {
+        val run = am.copy(students = listOf(Student(FakePortal.CHILD)), days = DayOfWeek.entries.toSet(), headsUpZone = "ahead")
+        val ahead = Zone("ahead", "That Street zone", ZoneRole.HEADS_UP, listOf(44.738 to -63.318, 44.740 to -63.318, 44.740 to -63.315, 44.738 to -63.315))
+        Store(app).autoStart = AutoStart()
+        morning.prepare(listOf(run), listOf(home, ahead), SchoolFix("Sample School", 44.7440, -63.2990))
+    }
+
+    /** The app was left on Settings: a tap on the real notification titled [title] opens [itsPage], then Back the run list. */
+    private fun opensFromSettings(title: String, itsPage: String) {
+        tap("Settings ›")
+        assertEquals(title, itsPage, openNotification(morning.opens(title)))
+        if (itsPage != list) assertEquals("Back, from $title", list, phoneBack())
+    }
+
+    @Test
+    fun whatIsSaidOfTheBusOpensItsMap() {
+        aSchoolDay()
+        morning.startsAt("7:03", 44.7388 to -63.3168)
+        open()
+        opensFromSettings("B101 AM", pickupMap)
+        opensFromSettings("B101 entered That Street zone", pickupMap)
+        portal.postNotice("B101", "Delayed 15 minutes from original time")
+        morning.check("7:20", 44.7388 to -63.3168)
+        opensFromSettings("B101: Delayed 15 minutes from original time", "$pickupMap · delayed 15 minutes")
+        morning.check("7:32", 44.7384 to -63.3055)
+        assertEquals(listOf("B101 entered Home zone"), morning.ringing)
+        opensFromSettings("B101 entered Home zone", "$pickupMap · delayed 15 minutes")
+        morning.runService()
+        assertEquals("answered", emptyList<String>(), morning.ringing)
+    }
+
+    /** A day off, for example. */
+    @Test
+    fun noVehicleOpensTheRunList() {
+        aSchoolDay()
+        morning.startsAt("7:03", null)
+        open()
+        opensFromSettings("B101: BusPlanner reports no vehicle", list)
+    }
+
+    /** Opening the app is enough: it starts watching. */
+    @Test
+    fun watchingNotStartedOpensTheRunList() {
+        aSchoolDay()
+        open()
+        morning.startIsRefusedAt("7:03")
+        opensFromSettings("B101 AM: watching didn't start", list)
+    }
+
+    @Test
+    fun aNewScheduleOpensTheChanges() {
+        aSchoolDay()
+        Store(app).lastScan = null
+        portal.stops = listOf(StopRow("AM Pickup", "7:40 AM", "123 THIS ST", "B101", 44.7379, -63.3051), StopRow("AM Dropoff", "7:51 AM", "Sample School", "B101", null, null))
+        morning.startsAt("7:03", 44.7388 to -63.3168)
+        morning.waitUntil("the schedule is read again") { "Bus schedule changed" in morning.shown }
+        open()
+        opensFromSettings("Bus schedule changed", "Changes")
+    }
+
     /** The user tries the alarm's sound in Settings, then taps its notification. */
     @Test
     fun aTestAlarmLeavesThePageOpen() {
@@ -242,15 +310,50 @@ class NavigationTest {
         assertEquals("Settings", openNotification(intent(EXTRA_RUN to "test")))
     }
 
-    /** Known gap: turning the phone starts the app's pages again from the run list. */
+    /** Android starts the screen again when the phone's theme or text size changes. */
     @Test
-    fun turningThePhoneGoesBackToTheRunList() {
+    fun aScreenStartedAgainShowsTheRunList() {
+        open(changesNotification)
+        phone.recreate()
+        assertEquals(list, page())
+        tap("Settings ›")
+        phone.recreate()
+        assertEquals(list, page())
+    }
+
+    /** Android closed the app in the background: a tap on the notification starts its screen again. */
+    @Test
+    fun aNotificationOpensItsPageInAScreenStartedAgain() {
         open()
-        for (link in listOf("Settings ›", "Schools & zones ›", "Pickup 7:33 AM")) {
-            tap(link)
-            phone.recreate()
-            assertEquals(list, page())
+        tap("Settings ›")
+        val left = Bundle()
+        phone.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(it, left) }
+        phone.close()
+        for ((notification, itsPage) in listOf(runNotification to pickupMap, changesNotification to "Changes")) {
+            // As Android does: the notification comes before the screen shows.
+            Robolectric.buildActivity(MainActivity::class.java, intent()).use { again ->
+                again.create(left).start().restoreInstanceState(left).newIntent(notification).resume().visible()
+                assertEquals(itsPage, page())
+            }
         }
+    }
+
+    @Test
+    fun aNotificationOpenedTwiceIsOnePage() {
+        open(runNotification)
+        assertEquals(pickupMap, openNotification(runNotification))
+        assertEquals(list, phoneBack())
+    }
+
+    /** BusPlanner no longer has the run whose page is open. */
+    @Test
+    fun aRunThatDisappearsClosesItsPages() {
+        open()
+        tap("Pickup 7:33 AM")
+        tap("Run setup ›")
+        Store(app).runs = listOf(pm)
+        Session.init(app)
+        assertEquals(list, page())
     }
 
     /** Whatever was open before, only the login and Debug are left. */

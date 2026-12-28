@@ -376,6 +376,9 @@ There is no decoration: no coloured icon, no map snapshot, nothing beyond what t
   - **Test geocoder** (Debug screen): looks up a point (filled in with the last bus position) and lists the 10 candidates (`featureName`, `thoroughfare`, `subThoroughfare`, first address line, position and distance) and the street text the app would show. On the screen only, never in the Log.
 - **Buttons:** Open map and **Silence** (stops the sound only).
 - **Opening one** shows its page, whatever page the app was left on; Back then leads to the run list. A test alarm leaves the page as it is.
+  - **The bus** (tracking, heads-up zone, main zone, BusPlanner notice): the run's map.
+  - **Bus schedule changed:** Changes.
+  - **No vehicle, watching didn't start:** the run list. No vehicle is usual on a day off, and opening the app is enough to start watching.
 - **Tracking notification:** shows the same text line plus the run label, with Open map and **Stop watching** (turns the run's Alarm switch off, §5).
   - It updates silently on each fix.
   - Android 14+ lets the user clear it (swipe, Clear all). It comes back at once and watching goes on, so clearing the other notifications never turns the alarm off. Only Stop watching and the Alarm switch stop watching.
@@ -467,11 +470,10 @@ The app acts on what BusPlanner notices say, not only shows them. The newest not
 - **One word, "watching":** `Not watching`, `Watching until 8:08 AM`, "Watching period", "End of watching", "watching didn't start", the notification channel "Watching". The code names that mirror these labels follow (`WatchingDaysScreen`, `ACTION_STOP_WATCHING`, `WATCHING_CHANNEL`, whose channel id stays `tracking` since Android keeps channels by id); the Log, `MonitorService` and the rest of the internals say "monitoring".
 - **Stop watching** on the tracking notification; **Test alarm** for the alarm's test buttons (Debug, Settings, run page); **Reload from BusPlanner** for the rescan (one-way: "sync" would say both ways), on the BusPlanner page (§5.2.1); **Watching days** for the days views, so only the global switch is called "Automatic start".
 - **"›" on every card or row that opens something:** the runs on the bus cards (they open the map), the Automatic start card, the rows of the overview and Settings' Debug row. **The run list's header:** the title "Bus runs", then "BusPlanner › · Schools & zones › · Settings ›" on the line under it, so the three fit on a phone.
-- Known gap: turning the phone goes back to the run list.
+- **Upright only on a phone:** no page is laid out for a phone on its side. Android ignores this on a large screen, so on a tablet the app turns, with the same pages stretched.
 - **A run's own Watching days on its card** when they aren't the usual Mon–Fri ("Mon, Wed, Fri"); none shown for Mon–Fri, and "No days set" when there are none. The three levels: Automatic start for every run (holidays), each run's Watching days for its own needs (afternoons only, a parent who takes some days), the bell for a one-off exception (Artboard 1.5).
-- **Back** leaves a view; the zone editor keeps **Cancel**, as it drops a drawing.
+- **Back** leaves a view and leads to the one it was opened from; the zone editor keeps **Cancel**, as it drops a drawing. The open views are one list, the last one shown. When Android starts the screen again (automatic dark theme, text size, app closed in the background), the app shows the run list.
 - **The map's header shows the watching status** ("Watching until 8:08 AM", "Rang 7:31 AM · watching"), like the card.
-- **"No vehicle" notification:** a tap opens the app (the run list).
 - **Red means "needs attention"** (alarm, notices, old data, schedule changes, errors), kept as one colour on purpose.
 - **Debug is in Settings** (Troubleshooting, at the end); the login screen has its own Debug link.
 - A zone edited from the run page asks "this run only" or "all runs"; from the overview it changes all runs.

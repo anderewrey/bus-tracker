@@ -8,6 +8,8 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.Service
+import android.content.ContextWrapper
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Looper
@@ -21,6 +23,7 @@ import io.github.anderewrey.bustracker.data.ZoneRole
 import io.github.anderewrey.bustracker.data.ZoneStore
 import io.github.anderewrey.bustracker.monitor.MonitorService
 import io.github.anderewrey.bustracker.monitor.Scheduler
+import io.github.anderewrey.bustracker.monitor.StartAlarmReceiver
 import io.github.anderewrey.bustracker.portal.FakePortal
 import org.junit.rules.ExternalResource
 import org.robolectric.Robolectric
@@ -105,7 +108,7 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
     }
 
     /** At [time], Android fires the start alarm the app set, and the next check sees the buses at [buses], in the order of the runs. */
-    fun startsAt(time: String, vararg buses: Pair<Double, Double>) {
+    fun startsAt(time: String, vararg buses: Pair<Double, Double>?) {
         val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.single()
         check(time, buses) {
             @Suppress("DEPRECATION") // Robolectric has no other way to it.
@@ -116,17 +119,22 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
     }
 
     /** The next 30 s check, at [time] on the phone's clock: the buses are at [buses], in the order of the runs. */
-    fun check(time: String, vararg buses: Pair<Double, Double>) = check(time, buses) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(30)) }
+    fun check(time: String, vararg buses: Pair<Double, Double>?) = check(time, buses) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(30)) }
 
-    private fun check(time: String, buses: Array<out Pair<Double, Double>>, begin: () -> Unit) {
+    private fun check(time: String, buses: Array<out Pair<Double, Double>?>, begin: () -> Unit) {
         clock(time)
         portal.buses = Session.runs.value.map { it.students.first().guid }.zip(buses).toMap()
         portal.updated = LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm:ss a", Locale.US))
         begin()
-        // The portal answers on another thread: until the check is over, and the next one or the end is set.
+        // Until the check is over, and the next one or the end is set.
+        waitUntil("the check at $time is over") { watching.isEmpty() || Session.nextCheck.value != null }
+    }
+
+    /** The portal answers on another thread, then the app goes on with its answer: until [done]. */
+    fun waitUntil(what: String, done: () -> Boolean) {
         val limit = System.nanoTime() + Duration.ofSeconds(20).toNanos()
-        while (watching.isNotEmpty() && Session.nextCheck.value == null) {
-            if (System.nanoTime() > limit) throw AssertionError("the check at $time didn't end")
+        while (!done()) {
+            if (System.nanoTime() > limit) throw AssertionError("waited too long until $what")
             shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(1)
         }
@@ -136,6 +144,22 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
     fun tap(button: String, on: String) {
         manager.activeNotifications.map { it.notification }.single { it.extras.getString(Notification.EXTRA_TITLE) == on }.actions.single { it.title == button }.actionIntent.send()
         runService()
+    }
+
+    /** What Android opens when the user taps the notification titled [title], not one of its buttons. */
+    fun opens(title: String): Intent {
+        manager.activeNotifications.map { it.notification }.single { it.extras.getString(Notification.EXTRA_TITLE) == title }.contentIntent.send()
+        return shadowOf(app).nextStartedActivity
+    }
+
+    /** At [time], Android fires the start alarm but refuses to start the service, as when it saves the battery. */
+    fun startIsRefusedAt(time: String) {
+        val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.single()
+        clock(time)
+        val refusing = object : ContextWrapper(app) {
+            override fun startForegroundService(service: Intent) = throw IllegalStateException("not allowed in the background")
+        }
+        StartAlarmReceiver().onReceive(refusing, shadowOf(alarm.operation).savedIntent)
     }
 
     /** The user opens the app, which starts a run that should be watched and isn't. */
@@ -150,7 +174,7 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
 
     /** Gives the service what the app asked it: the simulated phone only notes it. */
     @Suppress("DEPRECATION")
-    private fun runService() {
+    fun runService() {
         while (true) service.withIntent(shadowOf(app).nextStartedService ?: return).startCommand(0, 1)
     }
 
