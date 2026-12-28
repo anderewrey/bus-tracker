@@ -66,7 +66,6 @@ import io.github.anderewrey.bustracker.net.BadPortal
 import io.github.anderewrey.bustracker.net.portalAddress
 import io.github.anderewrey.bustracker.monitor.EXTRA_RUN
 import io.github.anderewrey.bustracker.monitor.EXTRA_SCREEN
-import io.github.anderewrey.bustracker.monitor.EXTRA_SILENCE
 import io.github.anderewrey.bustracker.monitor.MonitorService
 import io.github.anderewrey.bustracker.monitor.SCREEN_CHANGES
 import io.github.anderewrey.bustracker.monitor.SCREEN_RUNS
@@ -110,8 +109,7 @@ class MainActivity : ComponentActivity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
         // Started again by Android, the app shows the run list: the notification was already opened.
-        if (savedInstanceState == null) pages.value = pagesOf(intent).orEmpty()
-        silenceIfAsked(intent)
+        if (savedInstanceState == null) follow(intent)
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize()) { App(pages) }
@@ -131,17 +129,15 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { Updates.checkDaily(this@MainActivity) }
     }
 
-    /** Opened from a ringing main-zone alarm: opening it answers it, as Silence does. */
-    private fun silenceIfAsked(intent: Intent) {
-        val key = intent.getStringExtra(EXTRA_RUN) ?: return
-        if (intent.getBooleanExtra(EXTRA_SILENCE, false)) MonitorService.silence(this, key)
+    /** Where a notification leads replaces the pages left open. Opening a run's notification answers its alarm, as Silence does. */
+    private fun follow(intent: Intent) {
+        pagesOf(intent)?.let { pages.value = it }
+        intent.getStringExtra(EXTRA_RUN)?.let { MonitorService.silence(this, it) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        silenceIfAsked(intent)
-        // Where a notification leads replaces the pages left open.
-        pagesOf(intent)?.let { pages.value = it }
+        follow(intent)
     }
 }
 

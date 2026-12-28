@@ -4,6 +4,14 @@ What changed in each version. Each section is the text of that version's [releas
 
 ## Since last release
 
+### Improved
+
+- Opening any notification about a run stops its alarm.
+
+### Fixed
+
+- An alarm no longer stops by itself when Android restarts the app's screen, such as when the dark theme turns on or off.
+
 ## 0.24
 
 ### Improved
