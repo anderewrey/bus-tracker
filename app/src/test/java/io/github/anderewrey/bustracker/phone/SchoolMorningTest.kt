@@ -3,8 +3,6 @@
 
 package io.github.anderewrey.bustracker.phone
 
-import io.github.anderewrey.bustracker.data.Run
-import io.github.anderewrey.bustracker.net.Student
 import io.github.anderewrey.bustracker.portal.FakePortal
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -12,7 +10,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.time.DayOfWeek
 
 /** Whole mornings of B101 AM, planned at 7:33 and so watched from 7:03 to 8:03, from the automatic start to the end. */
 @RunWith(RobolectricTestRunner::class)
@@ -22,14 +19,11 @@ class SchoolMorningTest {
     @get:Rule(order = 1)
     val phone = SchoolMorning(portal)
 
-    // Every day: the tests also run on weekends.
-    private val run = Run(
-        "B101 AM", "B101", "AM Pickup", "7:33 AM", "123 THIS ST", 44.7379, -63.3051, listOf(Student("child")),
-        mainZone = "home", school = "Sample School", days = DayOfWeek.entries.toSet(),
-    )
+    private val run = morningRun()
 
     private val alarm = "B101 entered Home zone"
     private val tracking = "B101 AM"
+    private val noVehicle = "B101: BusPlanner reports no vehicle"
     private val nothing = emptyList<String>()
     private val late15 = "Delayed 15 minutes from original time"
     private val late30 = "Delayed 30 minutes from original time"
@@ -145,5 +139,48 @@ class SchoolMorningTest {
         assertEquals("tomorrow 07:03", phone.nextStart)
         phone.openApp()
         assertEquals("opening the app doesn't start it again", emptySet<String>(), phone.watching)
+    }
+
+    /** The battery was empty: the phone starts again at 7:15, and the parent then opens the app. */
+    @Test
+    fun openedAfterThePhoneWasOffAtTheStart() {
+        phone.turnedOnAt("7:15")
+        assertEquals("not by itself", emptySet<String>(), phone.watching)
+        phone.opensAppAt("7:16", onItsWay)
+        assertEquals(setOf(run.key), phone.watching)
+        assertEquals("08:03", phone.watchingUntil(run))
+        phone.check("7:32", atTheStop)
+        assertEquals(listOf(alarm), phone.ringing)
+    }
+
+    @Test
+    fun aPhoneOffAtTheStartIsReadyForTheNextDay() {
+        phone.turnedOnAt("7:15")
+        assertEquals("tomorrow 07:03", phone.nextStart)
+        assertEquals(nothing, phone.shown)
+    }
+
+    /** The driver turns the bus's device on late. */
+    @Test
+    fun theVehicleAppearsLater() {
+        phone.startsAt("7:03", null)
+        assertEquals(setOf(tracking, noVehicle), phone.shown.toSet())
+        phone.check("7:20", onItsWay)
+        phone.check("7:32", atTheStop)
+        assertEquals(listOf(alarm), phone.ringing)
+    }
+
+    /** A day off that the parent didn't tell the app. */
+    @Test
+    fun noVehicleOfTheWholePeriod() {
+        phone.startsAt("7:03", null)
+        phone.clear(noVehicle)
+        for (time in listOf("7:04", "7:33", "8:02")) {
+            phone.check(time, null)
+            assertEquals("said once, $time", listOf(tracking), phone.shown)
+        }
+        phone.check("8:04", null)
+        assertEquals(emptySet<String>(), phone.watching)
+        assertEquals(nothing, phone.shown)
     }
 }

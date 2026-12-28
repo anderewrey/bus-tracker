@@ -4,7 +4,7 @@ The order of the work. **What** each feature does and **how** is in [DESIGN.md](
 
 ## Next, in order
 
-1. **More school days in the tests** (§8): the phone off when watching should start, no vehicle at the start, a moved stop and its two answers
+Nothing for now.
 
 ## Waiting on a real event
 

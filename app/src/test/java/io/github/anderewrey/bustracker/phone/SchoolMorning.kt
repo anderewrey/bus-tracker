@@ -13,6 +13,7 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Looper
+import io.github.anderewrey.bustracker.MainActivity
 import io.github.anderewrey.bustracker.Session
 import io.github.anderewrey.bustracker.data.Run
 import io.github.anderewrey.bustracker.data.SchoolFix
@@ -24,6 +25,8 @@ import io.github.anderewrey.bustracker.data.ZoneStore
 import io.github.anderewrey.bustracker.monitor.MonitorService
 import io.github.anderewrey.bustracker.monitor.Scheduler
 import io.github.anderewrey.bustracker.monitor.StartAlarmReceiver
+import io.github.anderewrey.bustracker.net.StopRow
+import io.github.anderewrey.bustracker.net.Student
 import io.github.anderewrey.bustracker.portal.FakePortal
 import org.junit.rules.ExternalResource
 import org.robolectric.Robolectric
@@ -41,6 +44,7 @@ import java.security.KeyStoreSpi
 import java.security.Provider
 import java.security.Security
 import java.security.cert.Certificate
+import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -66,6 +70,12 @@ internal val atTheStop = 44.7384 to -63.3055
 internal val pastTheStop = 44.7420 to -63.3010
 internal val atSchool = 44.7440 to -63.2990
 
+/** The run of a morning at [home], watched every day as the tests also run on weekends. */
+internal fun morningRun(bus: String = "B101", time: String = "7:33 AM", child: String = FakePortal.CHILD) = Run(
+    "$bus AM", bus, "AM Pickup", time, "123 THIS ST", 44.7379, -63.3051, listOf(Student(child)),
+    mainZone = "home", school = "Sample School", days = DayOfWeek.entries.toSet(),
+)
+
 /** The sound goes on until the user answers. */
 internal val Notification.rings get() = flags and Notification.FLAG_INSISTENT != 0
 
@@ -76,6 +86,11 @@ internal val Notification.rings get() = flags and Notification.FLAG_INSISTENT !=
 class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
     private val app: Application get() = RuntimeEnvironment.getApplication()
     private val manager get() = app.getSystemService(NotificationManager::class.java)
+    private val alarms get() = app.getSystemService(AlarmManager::class.java)
+    /** The one alarm the app set: the next automatic start. */
+    private val startAlarm get() = shadowOf(alarms).scheduledAlarms.single()
+    @Suppress("DEPRECATION") // Robolectric has no other way to it.
+    private val startIntent get() = startAlarm.operation!!
     private lateinit var service: ServiceController<MonitorService>
     private val realZone = TimeZone.getDefault()
     private lateinit var day: LocalDate
@@ -95,8 +110,7 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
     /** When Android will start watching: from the alarm the app set, so ask before the clock moves again. */
     val nextStart: String
         get() {
-            val at = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.single().triggerAtMs
-            val local = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDateTime()
+            val local = Instant.ofEpochMilli(startAlarm.triggerAtMs).atZone(ZoneId.systemDefault()).toLocalDateTime()
             return "${if (local.toLocalDate() == day) "today" else if (local.toLocalDate() == day.plusDays(1)) "tomorrow" else "$local"} ${local.toLocalTime()}"
         }
 
@@ -115,13 +129,20 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
 
     /** At [time], Android fires the start alarm the app set, and the next check sees the buses at [buses], in the order of the runs. */
     fun startsAt(time: String, vararg buses: Pair<Double, Double>?) {
-        val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.single()
+        val start = startIntent
         check(time, buses) {
-            @Suppress("DEPRECATION") // Robolectric has no other way to it.
-            alarm.operation!!.send()
+            start.send()
             shadowOf(Looper.getMainLooper()).idle()
             runService()
         }
+    }
+
+    /** As [startsAt], and the day's rescan finds [pickup] instead of the stop the app knows. */
+    fun startsWithNewStop(time: String, pickup: StopRow, vararg buses: Pair<Double, Double>?) {
+        Store(app).lastScan = null
+        portal.stops = listOf(pickup, StopRow("AM Dropoff", "7:51 AM", "Sample School", pickup.route, null, null))
+        startsAt(time, *buses)
+        waitUntil("the stops are read again") { "Bus schedule changed" in shown }
     }
 
     /** The next 30 s check, at [time] on the phone's clock: the buses are at [buses], in the order of the runs. */
@@ -160,18 +181,29 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
 
     /** At [time], Android fires the start alarm but refuses to start the service, as when it saves the battery. */
     fun startIsRefusedAt(time: String) {
-        val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.single()
+        val start = startIntent
         clock(time)
         val refusing = object : ContextWrapper(app) {
             override fun startForegroundService(service: Intent) = throw IllegalStateException("not allowed in the background")
         }
-        StartAlarmReceiver().onReceive(refusing, shadowOf(alarm.operation).savedIntent)
+        StartAlarmReceiver().onReceive(refusing, shadowOf(start).savedIntent)
     }
 
     /** The user opens the app, which starts a run that should be watched and isn't. */
     fun openApp() {
-        Session.catchUp(app)
+        Robolectric.buildActivity(MainActivity::class.java).use { it.setup() }
         runService()
+    }
+
+    /** The user opens the app at [time], and the check it starts sees the buses at [buses]. */
+    fun opensAppAt(time: String, vararg buses: Pair<Double, Double>?) = check(time, buses) { openApp() }
+
+    /** The phone was off and starts at [time]: Android forgot the start alarm. */
+    fun turnedOnAt(time: String) {
+        alarms.cancel(startIntent)
+        clock(time)
+        app.sendBroadcast(Intent(Intent.ACTION_BOOT_COMPLETED))
+        shadowOf(Looper.getMainLooper()).idle()
     }
 
     /** The user clears the notification titled [title]: Android removes it, then tells the app if it asked. */

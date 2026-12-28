@@ -6,16 +6,8 @@ package io.github.anderewrey.bustracker.phone
 import android.app.Application
 import android.content.Intent
 import android.os.Bundle
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.anderewrey.bustracker.MainActivity
@@ -103,21 +95,8 @@ class NavigationTest {
         return page()
     }
 
-    /** The title on top of the page shown. */
-    private fun page(): String {
-        screen.waitForIdle()
-        val plainText = SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) and !hasClickAction() and !hasAnyAncestor(hasClickAction())
-        return screen.onAllNodes(plainText, useUnmergedTree = true).onFirst().fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("")
-    }
-
-    /** Taps the first thing that says [text], and gives the page shown then. */
-    private fun tap(text: String): String {
-        val link = hasText(text, substring = true) and hasClickAction()
-        val inAScroll = link and hasAnyAncestor(hasScrollAction())
-        if (screen.onAllNodes(inAScroll).fetchSemanticsNodes().isNotEmpty()) screen.onAllNodes(inAScroll).onFirst().performScrollTo()
-        screen.onAllNodes(link).onFirst().performClick()
-        return page()
-    }
+    private fun page() = screen.page()
+    private fun tap(text: String) = screen.tap(text)
 
     /** The phone's own Back, a button or a swipe. */
     private fun phoneBack(): String {
@@ -161,6 +140,21 @@ class NavigationTest {
         assertEquals(dropoffMap, tap("Dropoff 2:39 PM"))
         bothBacks("Run setup ›", dropoffSetup, to = dropoffMap)
         assertEquals(list, phoneBack())
+    }
+
+    /** A new parent: the bell is on, but no zone is drawn or chosen yet. */
+    @Test
+    fun aRunWithoutAMainZoneLeadsToItsSetup() {
+        val noAlarm = "No alarm: set a main zone ›"
+        Store(app).autoStart = AutoStart()
+        morning.prepare(listOf(morningRun().copy(mainZone = null)), listOf(home))
+        open()
+        bothBacks(noAlarm, pickupSetup, to = list)
+        tap(noAlarm)
+        tap("Choose")
+        tap("Home zone")
+        assertEquals(list, tap("Back"))
+        screen.onNodeWithText(noAlarm).assertDoesNotExist()
     }
 
     /** A run's setup opened from there goes back there, not to its map. */
@@ -320,10 +314,7 @@ class NavigationTest {
     @Test
     fun aNewScheduleOpensTheChanges() {
         aSchoolDay()
-        Store(app).lastScan = null
-        portal.stops = listOf(StopRow("AM Pickup", "7:40 AM", "123 THIS ST", "B101", 44.7379, -63.3051), StopRow("AM Dropoff", "7:51 AM", "Sample School", "B101", null, null))
-        morning.startsAt("7:03", onItsWay)
-        morning.waitUntil("the schedule is read again") { "Bus schedule changed" in morning.shown }
+        morning.startsWithNewStop("7:03", StopRow("AM Pickup", "7:40 AM", "123 THIS ST", "B101", 44.7379, -63.3051), onItsWay)
         open()
         opensFromSettings("Bus schedule changed", "Changes")
     }

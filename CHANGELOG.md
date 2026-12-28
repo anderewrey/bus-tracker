@@ -7,6 +7,7 @@ What changed in each version. Each section is the text of that version's [releas
 ### Improved
 
 - Opening any notification about a run stops its alarm.
+- The run list says when a run has no main zone, so no alarm, and leads to where you set it.
 
 ### Fixed
 

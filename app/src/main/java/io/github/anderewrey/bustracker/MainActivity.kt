@@ -59,6 +59,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.anderewrey.bustracker.data.Run
+import io.github.anderewrey.bustracker.data.mainZoneOf
 import io.github.anderewrey.bustracker.data.ownDaysText
 import io.github.anderewrey.bustracker.data.Store
 import io.github.anderewrey.bustracker.net.LATEST_APK
@@ -202,6 +203,7 @@ private fun App(opened: MutableState<List<Page>>) {
                 changes = changes.size,
                 onShowChanges = { open(View.CHANGES) },
                 onOpenMap = { open(View.MAP, it.key) },
+                onSetup = { open(View.SETUP, it.key) },
                 onWatchingDays = { open(View.WATCHING_DAYS) },
                 onBusPlanner = { open(View.BUSPLANNER) },
                 onOverview = { open(View.OVERVIEW) },
@@ -281,6 +283,7 @@ internal fun RunsScreen(
     changes: Int,
     onShowChanges: () -> Unit,
     onOpenMap: (Run) -> Unit,
+    onSetup: (Run) -> Unit,
     onWatchingDays: () -> Unit,
     onBusPlanner: () -> Unit,
     onOverview: () -> Unit,
@@ -330,7 +333,7 @@ internal fun RunsScreen(
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(bus, Modifier.padding(start = 8.dp, top = 4.dp), style = MaterialTheme.typography.titleMedium)
-                        own.forEach { RunRow(it, status[it.key]) { onOpenMap(it) } }
+                        own.forEach { RunRow(it, status[it.key], onOpenMap, onSetup) }
                     }
                 }
             }
@@ -343,9 +346,10 @@ internal fun RunsScreen(
  * waiting, and the map links to the run's setup. The bell keeps its own tap.
  */
 @Composable
-private fun RunRow(run: Run, status: RunStatus?, onOpenMap: () -> Unit) {
+private fun RunRow(run: Run, status: RunStatus?, onOpenMap: (Run) -> Unit, onSetup: (Run) -> Unit) {
     val alarm = rememberAlarmState(run)
-    Surface(onClick = onOpenMap, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
+    val zones by Session.zones.collectAsState()
+    Surface(onClick = { onOpenMap(run) }, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row {
@@ -368,6 +372,9 @@ private fun RunRow(run: Run, status: RunStatus?, onOpenMap: () -> Unit) {
                 }
                 // The period's times are on the run's page, not here.
                 if (alarm.watching || alarm.period == null) DetailLine(alarm.status)
+                if (alarm.on && mainZoneOf(run, zones) == null) TextButton(onClick = { onSetup(run) }, contentPadding = PaddingValues(0.dp)) {
+                    Text("No alarm: set a main zone ›", color = MaterialTheme.colorScheme.error)
+                }
             }
             AlarmSwitch(run, alarm)
         }
