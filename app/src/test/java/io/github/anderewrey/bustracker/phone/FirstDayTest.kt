@@ -80,7 +80,7 @@ class FirstDayTest {
     @Test
     fun aWrongPasswordCanBeTypedAgain() {
         type("not it")
-        phone.waitUntil("the login is refused") { screen.onAllNodesWithText("BusPlanner did not accept the login").fetchSemanticsNodes().isNotEmpty() }
+        screen.waitFor(phone, "BusPlanner did not accept the login")
         assertFalse(Store(context).hasLogin)
         logIn()
         assertEquals(1, portal.logins)
@@ -108,9 +108,7 @@ class FirstDayTest {
     }
 
     /** A child's stops, there and back. */
-    private fun schoolDay(bus: String) = listOf(
-        StopRow("AM Pickup", "7:33 AM", "123 THIS ST", bus, 44.7379, -63.3051),
-        StopRow("AM Dropoff", "7:51 AM", "Sample School", bus, null, null),
+    private fun schoolDay(bus: String) = morningStops(bus) + listOf(
         StopRow("PM Pickup", "2:20 PM", "Sample School", bus, null, null),
         StopRow("PM Dropoff", "2:39 PM", "123 THIS ST", bus, 44.7379, -63.3051),
     )

@@ -76,6 +76,12 @@ internal fun morningRun(bus: String = "B101", time: String = "7:33 AM", child: S
     mainZone = "home", school = "Sample School", days = DayOfWeek.entries.toSet(),
 )
 
+/** The stops of [morningRun] as BusPlanner lists them. */
+internal fun morningStops(bus: String = "B101", address: String = "123 THIS ST") = listOf(
+    StopRow("AM Pickup", "7:33 AM", address, bus, 44.7379, -63.3051),
+    StopRow("AM Dropoff", "7:51 AM", "Sample School", bus, null, null),
+)
+
 /** Forgets what other tests left in memory. */
 internal fun forgetOtherTests(app: Application) {
     Session.logout(app)
@@ -97,14 +103,20 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
     private val manager get() = app.getSystemService(NotificationManager::class.java)
     private val alarms get() = app.getSystemService(AlarmManager::class.java)
     /** The one alarm the app set: the next automatic start. */
-    private val startAlarm get() = shadowOf(alarms).scheduledAlarms.single()
+    private val startAlarm get() = shadowOf(alarms).scheduledAlarms.singleOrNull()
     @Suppress("DEPRECATION") // Robolectric has no other way to it.
-    private val startIntent get() = startAlarm.operation!!
+    private val startIntent get() = startAlarm!!.operation!!
     private lateinit var service: ServiceController<MonitorService>
     private val realZone = TimeZone.getDefault()
     private val realTrust: String? = System.getProperty(TRUSTED)
+    private val realHandler = Thread.getDefaultUncaughtExceptionHandler()
+    /** What would have stopped the app on a real phone. */
+    @Volatile private var crash: Throwable? = null
     private lateinit var day: LocalDate
 
+    /** The text under the title of the notification titled [title]. */
+    fun textOf(title: String) = titled(title).notification.extras.getString(Notification.EXTRA_TEXT)
+    private fun titled(title: String) = manager.activeNotifications.single { it.notification.extras.getString(Notification.EXTRA_TITLE) == title }
     /** Titles of the notifications in the shade. */
     val shown get() = manager.activeNotifications.map { it.notification.extras.getString(Notification.EXTRA_TITLE) }
     /** Titles of the alarms that ring. */
@@ -117,18 +129,15 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
     /** The end of watching the app shows for [run], "08:03"; null when it isn't watched. */
     fun watchingUntil(run: Run) = Session.watchEnd.value[run.key]?.toLocalTime()?.toString()
 
-    /** When Android will start watching: from the alarm the app set, so ask before the clock moves again. */
-    val nextStart: String
+    /** When Android will start watching, null when nothing is set: from the alarm the app set, so ask before the clock moves again. */
+    val nextStart: String?
         get() {
-            val local = Instant.ofEpochMilli(startAlarm.triggerAtMs).atZone(ZoneId.systemDefault()).toLocalDateTime()
+            val local = Instant.ofEpochMilli((startAlarm ?: return null).triggerAtMs).atZone(ZoneId.systemDefault()).toLocalDateTime()
             return "${if (local.toLocalDate() == day) "today" else if (local.toLocalDate() == day.plusDays(1)) "tomorrow" else "$local"} ${local.toLocalTime()}"
         }
 
     /** The app was just installed; it is 6:50 AM. */
-    fun justInstalled() {
-        clock("6:50")
-        forgetOtherTests(app)
-    }
+    fun justInstalled() = clock("6:50")
 
     /** The user is logged in and [runs] are set up; it is 6:50 AM. */
     fun prepare(runs: List<Run>, zones: List<Zone>) {
@@ -185,13 +194,19 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
 
     /** The user taps [button] on the notification titled [on]. */
     fun tap(button: String, on: String) {
-        manager.activeNotifications.map { it.notification }.single { it.extras.getString(Notification.EXTRA_TITLE) == on }.actions.single { it.title == button }.actionIntent.send()
+        titled(on).notification.actions.single { it.title == button }.actionIntent.send()
+        runService()
+    }
+
+    /** The user turns the bell of [run] on. */
+    fun bellOn(run: Run) {
+        Session.setAlarm(app, run, true)
         runService()
     }
 
     /** What Android opens when the user taps the notification titled [title], not one of its buttons. */
     fun opens(title: String): Intent {
-        manager.activeNotifications.map { it.notification }.single { it.extras.getString(Notification.EXTRA_TITLE) == title }.contentIntent.send()
+        titled(title).notification.contentIntent.send()
         return shadowOf(app).nextStartedActivity
     }
 
@@ -224,7 +239,7 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
 
     /** The user clears the notification titled [title]: Android removes it, then tells the app if it asked. */
     fun clear(title: String) {
-        val cleared = manager.activeNotifications.single { it.notification.extras.getString(Notification.EXTRA_TITLE) == title }
+        val cleared = titled(title)
         manager.cancel(cleared.tag, cleared.id)
         cleared.notification.deleteIntent?.send()
         runService()
@@ -245,22 +260,31 @@ class SchoolMorning(private val portal: FakePortal) : ExternalResource() {
         TimeZone.setDefault(TimeZone.getTimeZone(ZoneOffset.ofTotalSeconds(Duration.between(now, day.atTime(at)).seconds.toInt())))
     }
 
+    /** Whether the phone has a network, or is in airplane mode for example. */
+    fun online(on: Boolean) {
+        val network = ShadowNetworkCapabilities.newInstance()
+        if (on) shadowOf(network).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        app.getSystemService(ConnectivityManager::class.java).let { shadowOf(it).setNetworkCapabilities(it.activeNetwork, network) }
+    }
+
     override fun before() {
+        forgetOtherTests(app)
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> crash = e }
         Security.addProvider(PasswordSafe())
         // For every test, as the app keeps a connection's list from one to the next.
         System.setProperty(TRUSTED, FakePortal.trusted.path)
         // The simulated phone starts without a network.
-        val network = ShadowNetworkCapabilities.newInstance()
-        shadowOf(network).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        app.getSystemService(ConnectivityManager::class.java).let { shadowOf(it).setNetworkCapabilities(it.activeNetwork, network) }
+        online(true)
         service = Robolectric.buildService(MonitorService::class.java).create()
     }
 
     override fun after() {
         service.destroy()
+        Thread.setDefaultUncaughtExceptionHandler(realHandler)
         Security.removeProvider(PasswordSafe.NAME)
         TimeZone.setDefault(realZone)
         if (realTrust == null) System.clearProperty(TRUSTED) else System.setProperty(TRUSTED, realTrust)
+        crash?.let { throw AssertionError("the app crashed", it) }
     }
 }
 

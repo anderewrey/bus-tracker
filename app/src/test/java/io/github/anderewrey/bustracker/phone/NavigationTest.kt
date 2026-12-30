@@ -67,7 +67,6 @@ class NavigationTest {
 
     @Before
     fun loggedIn() {
-        forgetOtherTests(app)
         // Nothing answers there.
         Store(app).saveLogin("http://127.0.0.1:9", "parent@example.com", "password")
         Store(app).runs = listOf(am, pm)
