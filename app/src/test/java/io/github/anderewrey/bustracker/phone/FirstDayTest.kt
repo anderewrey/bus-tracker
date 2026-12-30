@@ -124,8 +124,14 @@ class FirstDayTest {
         screen.tap("BusPlanner ›")
         screen.tap("Log out")
         portal.passwordChanged = false
+        portal.pagesDown = true
+        type(FakePortal.PASSWORD)
+        screen.waitFor(phone, "The bus isn't watched: log in again.")
+        assertEquals(listOf("Watching stopped: BusPlanner login refused"), phone.shown)
+        portal.pagesDown = false
         logIn()
         phone.runService()
+        phone.check("7:10", onItsWay)
         assertEquals(setOf("B101 AM"), phone.watching)
     }
 

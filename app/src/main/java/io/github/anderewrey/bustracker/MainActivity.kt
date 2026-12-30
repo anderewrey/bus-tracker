@@ -268,6 +268,8 @@ private fun LoginScreen(onDebug: () -> Unit, onImported: () -> Unit, onDone: () 
                         onDone()
                     } catch (e: Exception) {
                         error = e.message ?: e.javaClass.simpleName
+                        // The login worked, but not the scan after it: watching didn't start again.
+                        if (saved.hasLogin) error += ". The bus isn't watched: log in again."
                     } finally {
                         busy = false
                     }
