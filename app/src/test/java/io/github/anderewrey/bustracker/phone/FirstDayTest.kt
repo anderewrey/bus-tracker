@@ -86,6 +86,16 @@ class FirstDayTest {
         assertEquals(1, portal.logins)
     }
 
+    /** It isn't the parent's fault: the password isn't blamed. */
+    @Test
+    fun busPlannerDownAtTheFirstLogin() {
+        portal.down = true
+        type(FakePortal.PASSWORD)
+        screen.waitFor(phone, "BusPlanner isn't answering (HTTP 503)")
+        portal.down = false
+        logIn()
+    }
+
     @Test
     fun twoChildrenOnOneBusShareItsRuns() {
         portal.buses = mapOf("older" to null, "younger" to null)

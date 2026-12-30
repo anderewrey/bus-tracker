@@ -4,6 +4,10 @@ What changed in each version. Each section is the text of that version's [releas
 
 ## Since last release
 
+### Fixed
+
+- When BusPlanner is down as watching starts, then comes back, the alarm still rings.
+
 ## 0.25
 
 ### Improved

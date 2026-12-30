@@ -4,6 +4,7 @@
 package io.github.anderewrey.bustracker.portal
 
 import io.github.anderewrey.bustracker.net.LoginFailed
+import io.github.anderewrey.bustracker.net.LoginUnavailable
 import io.github.anderewrey.bustracker.net.SessionExpired
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -31,6 +32,16 @@ class PortalSessionTest {
     @Test
     fun wrongPasswordIsRefused() {
         assertThrows(LoginFailed::class.java) { portal.client.login(FakePortal.USER, "wrong") }
+    }
+
+    /** A portal that is down says nothing about the password. */
+    @Test
+    fun aPortalThatIsDownRefusesNothing() {
+        portal.down = true
+        assertThrows(LoginUnavailable::class.java) { portal.login() }
+        portal.down = false
+        portal.login()
+        assertEquals(1, portal.logins)
     }
 
     @Test

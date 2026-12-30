@@ -78,6 +78,45 @@ class SchoolMorningTest {
         assertEquals(2, portal.logins)
     }
 
+    /** BusPlanner is down when watching starts, and back before the bus comes. */
+    @Test
+    fun theAlarmRingsThoughBusPlannerWasDownAtTheStart() {
+        portal.down = true
+        phone.startsAt("7:03", onItsWay)
+        phone.check("7:10", onItsWay)
+        assertEquals(setOf(run.key), phone.watching)
+        assertEquals("nothing to do for the parent", listOf(tracking), phone.shown)
+        portal.down = false
+        phone.check("7:20", onItsWay)
+        phone.check("7:32", atTheStop)
+        assertEquals(listOf(alarm), phone.ringing)
+    }
+
+    /** Down for the whole period: watching ends at its usual time. */
+    @Test
+    fun busPlannerDownForTheWholePeriod() {
+        portal.down = true
+        phone.startsAt("7:03", onItsWay)
+        phone.check("8:02", atTheStop)
+        assertEquals(setOf(run.key), phone.watching)
+        phone.check("8:04", pastTheStop)
+        assertEquals(emptySet<String>(), phone.watching)
+        assertEquals(nothing, phone.shown)
+    }
+
+    /** The phone loses the network for a few checks, then finds it again before the bus comes. */
+    @Test
+    fun theAlarmRingsAfterANetworkCut() {
+        phone.startsAt("7:03", onItsWay)
+        portal.unreachable = true
+        for (time in listOf("7:10", "7:11", "7:12", "7:13")) phone.check(time, onItsWay)
+        assertEquals(setOf(run.key), phone.watching)
+        assertEquals(listOf(tracking), phone.shown)
+        portal.unreachable = false
+        phone.check("7:32", atTheStop)
+        assertEquals(listOf(alarm), phone.ringing)
+    }
+
     /** Clear all, for example. */
     @Test
     fun theTrackingLineComesBackWhenCleared() {

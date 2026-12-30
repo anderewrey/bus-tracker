@@ -32,7 +32,7 @@ How the BusPlanner portal works is in [`docs/PROTOCOL.md`](docs/PROTOCOL.md). Ve
 **Account**
 - The app takes one BusPlanner login: portal address, email and password.
   - **Portal address:** any BusPlanner portal, any domain (e.g. `example.mybusplanner.ca`, `busplanner.com`). Any `https://` address; a bare host gets `https://`; a path pasted from the browser is dropped (only the origin is kept); plain `http://` is refused, so the password never travels unencrypted.
-  - Before logging in, the app checks that the address serves a BusPlanner login form ("No BusPlanner login page at this address" otherwise).
+  - Before logging in, the app checks that the address serves a BusPlanner login form ("No BusPlanner login page at this address" otherwise, "BusPlanner isn't answering (HTTP 503)" when it is down).
   - Kept with the login and cleared on logout. The BusPlanner page shows it with the email (§5.2.1).
 - Every student on that account is available.
 - **Several children on several buses:** every run of the account can be watched, also at the same time. Each has its own notification, alarm, delay and end; what happens to one leaves the others alone.
@@ -136,6 +136,7 @@ The AM and PM runs of the same bus are separate runs, each with its own zones an
   A student only changes bus when changing school.
 - **Interval:** a fixed 30 s.
 - **On an expired session:** log in again silently, then carry on (§2.2).
+- **BusPlanner down** (HTTP 5xx, or no login form): the checks go on until the period's end.
 - **Map refresh = countdown ring** (top right of the map). While the run is watched, a ring empties over the 30 s until the next automatic check, with the seconds left in the middle; it spins during a check. A tap checks now, through the watching loop, and the 30 s start again from that tap. A tap during a check is ignored. When the run is not watched: a plain ↻; a tap checks once. Left of it, the run's Alarm switch with a bell in its thumb and no label.
 - **Bus position only while watched:** once a run's watching stops, its map shows no bus, its card shows no status line and its map says `Not watching` instead; the run's stop and zones stay. Opening the map of a run not watched shows no bus either, even with a position in memory. A tap on ↻ there shows the bus and the line until the map is closed; on the next opening they are gone again. The rule is decided when the screen is drawn (`shownStatus`): watched, or the answer to a ↻ made since this map was opened. Nothing is erased, so a check that ends just after watching stopped can't bring the bus back. The Log keeps every reading.
 

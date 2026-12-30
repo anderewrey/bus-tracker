@@ -19,6 +19,7 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import org.json.JSONArray
@@ -57,6 +58,11 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
     /** The next Refresh gets an answer with no update in it. */
     var refreshIsEmpty = false
 
+    /** BusPlanner is down: it answers every request with an error. */
+    var down = false
+    /** The phone can't reach BusPlanner: the connection is cut before any answer. */
+    var unreachable = false
+
     /** How many times a login was accepted. */
     var logins = 0
         private set
@@ -82,6 +88,8 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
         val form = request.body?.utf8().orEmpty().split('&').filter { '=' in it }
             .associate { URLDecoder.decode(it.substringBefore('='), "UTF-8") to URLDecoder.decode(it.substringAfter('='), "UTF-8") }
         val loggedIn = session != null && ".ASPXAUTH=$session" in request.headers["Cookie"].orEmpty()
+        if (unreachable) return MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
+        if (down) return MockResponse(code = 503)
         return when {
             path == LOGIN.substringBefore('?') -> if (request.method == "POST") login(form) else page("""<input name="$LOGIN_USER"><input name="$LOGIN_PASSWORD">""")
             // The real one answers without a login too.

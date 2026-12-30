@@ -37,7 +37,10 @@ const val POSITION_FIELD = "ctl00\$ctl00\$MainContent\$NestContent\$hfTransporta
 internal const val UA ="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 
 class SessionExpired(message: String) : Exception(message)
+/** BusPlanner refused the login, or none is saved: trying again by itself can't help. */
 class LoginFailed(message: String) : Exception(message)
+/** The portal didn't get as far as judging the login (down, or no login form): trying again later can help. */
+class LoginUnavailable(message: String) : Exception(message)
 
 /** One entry of the portal's student list, by its id only: the app never reads names. */
 data class Student(val guid: String)
@@ -135,24 +138,34 @@ class BusPlannerClient(val base: String) {
         return body
     }
 
+    /** Asks for the login page, or posts its form. */
+    private fun openLogin(form: Map<String, String>? = null): Resp {
+        val resp = open(base + LOGIN, form)
+        if (resp.status >= 500) {
+            AppLog.log("login: no answer (HTTP ${resp.status})")
+            throw LoginUnavailable("BusPlanner isn't answering (HTTP ${resp.status})")
+        }
+        return resp
+    }
+
     /** Same form post as the portal's Log In button (no CAPTCHA on login). */
     fun login(user: String, password: String) {
         cookies.clear()
         // A new session needs the page loaded again before any Refresh postback.
         resetMap()
         info.fields.clear()
-        val (pageStatus, _, html) = open(base + LOGIN)
+        val (pageStatus, _, html) = openLogin()
         val page = Jsoup.parse(html)
         if (pageStatus != 200 || page.getElementsByAttributeValue("name", LOGIN_USER).isEmpty()) {
             AppLog.log("login page: HTTP $pageStatus, ${if (pageStatus == 200) "no login form" else "not loaded"}")
-            throw LoginFailed("No BusPlanner login page at this address")
+            throw LoginUnavailable("No BusPlanner login page at this address")
         }
         val form = HashMap(hiddenFields(page))
         form["__EVENTTARGET"] = LOGIN_BUTTON
         form["__EVENTARGUMENT"] = ""
         form[LOGIN_USER] = user
         form[LOGIN_PASSWORD] = password
-        val (status, location, _) = open(base + LOGIN, form)
+        val (status, location, _) = openLogin(form)
         val ok = ".ASPXAUTH" in cookies && status in 301..303 && "/Login" !in location
         AppLog.log("login: ${if (ok) "accepted" else "refused"} (HTTP $status)")
         // A login hands out new cookies on purpose.
