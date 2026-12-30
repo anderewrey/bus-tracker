@@ -48,6 +48,8 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
     var stops: List<StopRow> = emptyList()
     /** A child's own stops, when they aren't [stops]. */
     val stopsOf = HashMap<String, List<StopRow>>()
+    /** BusPlanner hears nothing more from the buses: it keeps giving this time. */
+    var stuckAt: String? = null
     /** The rows of the Alerts page. */
     private val notices = ArrayList<JSONObject>()
 
@@ -121,7 +123,7 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
         if (refreshIsEmpty) return page("")
         val bus = buses.getValue(child) ?: return MockResponse(body = delta("updatePanel", "Bulletin", "<span id=\"x_lblBulletin\">$NO_VEHICLE</span>"))
         val position = JSONArray().put(JSONObject().put("Latitude", bus.first).put("Longitude", bus.second))
-        return MockResponse(body = delta("updatePanel", "Map", "<label>$updated</label><label>$updated</label>") + delta("hiddenField", BUS_FIELD, "$position"))
+        return MockResponse(body = delta("updatePanel", "Map", "<label>${stuckAt ?: updated}</label>".repeat(2)) + delta("hiddenField", BUS_FIELD, "$position"))
     }
 
     private fun noticesPage() = JSONObject().put("d", JSONObject().put("data", JSONArray(notices)))

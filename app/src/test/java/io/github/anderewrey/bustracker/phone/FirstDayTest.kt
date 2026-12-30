@@ -86,6 +86,15 @@ class FirstDayTest {
         assertEquals(1, portal.logins)
     }
 
+    /** The password would travel unencrypted. */
+    @Test
+    fun anHttpAddressIsRefused() {
+        type(FakePortal.PASSWORD, portal.client.base.replace("https", "http"))
+        screen.onNodeWithText("https", substring = true).assertExists()
+        assertFalse(Store(context).hasLogin)
+        logIn()
+    }
+
     /** It isn't the parent's fault: the password isn't blamed. */
     @Test
     fun busPlannerDownAtTheFirstLogin() {
@@ -124,8 +133,8 @@ class FirstDayTest {
     )
 
     /** The parent fills the login screen, then taps its button. */
-    private fun type(password: String) {
-        screen.onNodeWithText("Portal address").performTextReplacement(portal.client.base)
+    private fun type(password: String, address: String = portal.client.base) {
+        screen.onNodeWithText("Portal address").performTextReplacement(address)
         screen.onNodeWithText("Email").performTextReplacement(FakePortal.USER)
         screen.onNodeWithText("Password").performTextReplacement(password)
         screen.tap("Log in")
