@@ -13,6 +13,7 @@ import io.github.anderewrey.bustracker.net.LOGIN_USER
 import io.github.anderewrey.bustracker.net.MAP_REFRESH
 import io.github.anderewrey.bustracker.net.PAGE
 import io.github.anderewrey.bustracker.net.POSITION_FIELD
+import io.github.anderewrey.bustracker.net.SCHOOL_PAGE
 import io.github.anderewrey.bustracker.net.STUDENTS_DDL
 import io.github.anderewrey.bustracker.net.StopRow
 import mockwebserver3.Dispatcher
@@ -48,6 +49,8 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
     var stops: List<StopRow> = emptyList()
     /** A child's own stops, when they aren't [stops]. */
     val stopsOf = HashMap<String, List<StopRow>>()
+    /** The schools of the SchoolInfo page, each with where BusPlanner puts it. */
+    var schools: Map<String, Pair<Double, Double>> = emptyMap()
     /** BusPlanner hears nothing more from the buses: it keeps giving this time. */
     var stuckAt: String? = null
     /** The rows of the Alerts page. */
@@ -104,6 +107,7 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
             path == ALERTS_PATH -> MockResponse(body = "${noticesPage()}")
             !loggedIn -> redirect(LOGIN)
             path == INFO_PAGE -> page(children(form[STUDENTS_DDL]) + stopRows(form[STUDENTS_DDL] ?: buses.keys.first()))
+            path == SCHOOL_PAGE && schools.isNotEmpty() -> page(schoolList(form[SCHOOL_LIST]))
             path == PAGE.substringBefore('?') -> if (MAP_REFRESH in form) refresh(form.getValue(STUDENTS_DDL)) else page(children(form[STUDENTS_DDL]))
             else -> MockResponse(code = 404)
         }
@@ -132,6 +136,10 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
         "<option ${if (it == (selected ?: buses.keys.first())) "selected" else ""} value=\"$it\">A child</option>"
     }
 
+    /** The list of schools, and once one is picked its position, as the real page writes it. */
+    private fun schoolList(picked: String?) = schools.keys.joinToString("", "<select name=\"$SCHOOL_LIST\"><option value=\"\"></option>", "</select>") { "<option value=\"$it\">$it</option>" } +
+        schools[picked]?.let { (lat, lon) -> "<input type=\"hidden\" name=\"hfSchoolPosition\" value=\"{^Position^:{^Latitude^:$lat,^Longitude^:$lon}}\">" }.orEmpty()
+
     private fun stopRows(child: String): String {
         val stops = stopsOf[child] ?: stops
         val positions = JSONArray(stops.filter { it.lat != null }.map {
@@ -152,6 +160,7 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
         const val PASSWORD = "made-up"
         const val CHILD = "child"
         private const val HOST = "127.0.0.1"
+        private const val SCHOOL_LIST = "x\$cbSchool"
         private val certificate by lazy { HeldCertificate.Builder().addSubjectAlternativeName(HOST).build() }
 
         /** The list of certificates that makes a phone trust the portal's. Not PKCS12: without a password, it would read as empty. */
