@@ -80,10 +80,29 @@ class FirstDayTest {
     @Test
     fun aWrongPasswordCanBeTypedAgain() {
         type("not it")
-        phone.waitUntil("the login is refused") { screen.onAllNodesWithText("BusPlanner did not accept the login").fetchSemanticsNodes().isNotEmpty() }
+        screen.waitFor(phone, "BusPlanner did not accept the login")
         assertFalse(Store(context).hasLogin)
         logIn()
         assertEquals(1, portal.logins)
+    }
+
+    /** The password would travel unencrypted. */
+    @Test
+    fun anHttpAddressIsRefused() {
+        type(FakePortal.PASSWORD, portal.client.base.replace("https", "http"))
+        screen.onNodeWithText("https", substring = true).assertExists()
+        assertFalse(Store(context).hasLogin)
+        logIn()
+    }
+
+    /** It isn't the parent's fault: the password isn't blamed. */
+    @Test
+    fun busPlannerDownAtTheFirstLogin() {
+        portal.down = true
+        type(FakePortal.PASSWORD)
+        screen.waitFor(phone, "BusPlanner isn't answering (HTTP 503)")
+        portal.down = false
+        logIn()
     }
 
     @Test
@@ -108,16 +127,14 @@ class FirstDayTest {
     }
 
     /** A child's stops, there and back. */
-    private fun schoolDay(bus: String) = listOf(
-        StopRow("AM Pickup", "7:33 AM", "123 THIS ST", bus, 44.7379, -63.3051),
-        StopRow("AM Dropoff", "7:51 AM", "Sample School", bus, null, null),
+    private fun schoolDay(bus: String) = morningStops(bus) + listOf(
         StopRow("PM Pickup", "2:20 PM", "Sample School", bus, null, null),
         StopRow("PM Dropoff", "2:39 PM", "123 THIS ST", bus, 44.7379, -63.3051),
     )
 
     /** The parent fills the login screen, then taps its button. */
-    private fun type(password: String) {
-        screen.onNodeWithText("Portal address").performTextReplacement(portal.client.base)
+    private fun type(password: String, address: String = portal.client.base) {
+        screen.onNodeWithText("Portal address").performTextReplacement(address)
         screen.onNodeWithText("Email").performTextReplacement(FakePortal.USER)
         screen.onNodeWithText("Password").performTextReplacement(password)
         screen.tap("Log in")

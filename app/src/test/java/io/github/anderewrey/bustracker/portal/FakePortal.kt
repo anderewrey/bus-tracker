@@ -13,12 +13,14 @@ import io.github.anderewrey.bustracker.net.LOGIN_USER
 import io.github.anderewrey.bustracker.net.MAP_REFRESH
 import io.github.anderewrey.bustracker.net.PAGE
 import io.github.anderewrey.bustracker.net.POSITION_FIELD
+import io.github.anderewrey.bustracker.net.SCHOOL_PAGE
 import io.github.anderewrey.bustracker.net.STUDENTS_DDL
 import io.github.anderewrey.bustracker.net.StopRow
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import org.json.JSONArray
@@ -47,6 +49,10 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
     var stops: List<StopRow> = emptyList()
     /** A child's own stops, when they aren't [stops]. */
     val stopsOf = HashMap<String, List<StopRow>>()
+    /** The schools of the SchoolInfo page, each with where BusPlanner puts it. */
+    var schools: Map<String, Pair<Double, Double>> = emptyMap()
+    /** BusPlanner hears nothing more from the buses: it keeps giving this time. */
+    var stuckAt: String? = null
     /** The rows of the Alerts page. */
     private val notices = ArrayList<JSONObject>()
 
@@ -56,6 +62,17 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
 
     /** The next Refresh gets an answer with no update in it. */
     var refreshIsEmpty = false
+
+    /** BusPlanner is down: it answers every request with an error. */
+    var down = false
+    /** The phone can't reach BusPlanner: the connection is cut before any answer. */
+    var unreachable = false
+    /** The parent changed the password on the portal: the one the app knows is refused. */
+    var passwordChanged = false
+
+    /** How many times a login was refused. */
+    var refusals = 0
+        private set
 
     /** How many times a login was accepted. */
     var logins = 0
@@ -82,19 +99,25 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
         val form = request.body?.utf8().orEmpty().split('&').filter { '=' in it }
             .associate { URLDecoder.decode(it.substringBefore('='), "UTF-8") to URLDecoder.decode(it.substringAfter('='), "UTF-8") }
         val loggedIn = session != null && ".ASPXAUTH=$session" in request.headers["Cookie"].orEmpty()
+        if (unreachable) return MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
+        if (down) return MockResponse(code = 503)
         return when {
             path == LOGIN.substringBefore('?') -> if (request.method == "POST") login(form) else page("""<input name="$LOGIN_USER"><input name="$LOGIN_PASSWORD">""")
             // The real one answers without a login too.
             path == ALERTS_PATH -> MockResponse(body = "${noticesPage()}")
             !loggedIn -> redirect(LOGIN)
             path == INFO_PAGE -> page(children(form[STUDENTS_DDL]) + stopRows(form[STUDENTS_DDL] ?: buses.keys.first()))
+            path == SCHOOL_PAGE && schools.isNotEmpty() -> page(schoolList(form[SCHOOL_LIST]))
             path == PAGE.substringBefore('?') -> if (MAP_REFRESH in form) refresh(form.getValue(STUDENTS_DDL)) else page(children(form[STUDENTS_DDL]))
             else -> MockResponse(code = 404)
         }
     }
 
     private fun login(form: Map<String, String>): MockResponse {
-        if (form[LOGIN_USER] != USER || form[LOGIN_PASSWORD] != PASSWORD) return page("The login was not accepted")
+        if (passwordChanged || form[LOGIN_USER] != USER || form[LOGIN_PASSWORD] != PASSWORD) {
+            refusals++
+            return page("The login was not accepted")
+        }
         logins++
         session = "login$logins"
         return redirect(PAGE).newBuilder().addHeader("Set-Cookie", ".ASPXAUTH=$session; path=/").build()
@@ -104,7 +127,7 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
         if (refreshIsEmpty) return page("")
         val bus = buses.getValue(child) ?: return MockResponse(body = delta("updatePanel", "Bulletin", "<span id=\"x_lblBulletin\">$NO_VEHICLE</span>"))
         val position = JSONArray().put(JSONObject().put("Latitude", bus.first).put("Longitude", bus.second))
-        return MockResponse(body = delta("updatePanel", "Map", "<label>$updated</label><label>$updated</label>") + delta("hiddenField", BUS_FIELD, "$position"))
+        return MockResponse(body = delta("updatePanel", "Map", "<label>${stuckAt ?: updated}</label>".repeat(2)) + delta("hiddenField", BUS_FIELD, "$position"))
     }
 
     private fun noticesPage() = JSONObject().put("d", JSONObject().put("data", JSONArray(notices)))
@@ -112,6 +135,10 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
     private fun children(selected: String? = null) = buses.keys.joinToString("", """<select name="$STUDENTS_DDL">""", "</select>") {
         "<option ${if (it == (selected ?: buses.keys.first())) "selected" else ""} value=\"$it\">A child</option>"
     }
+
+    /** The list of schools, and once one is picked its position, as the real page writes it. */
+    private fun schoolList(picked: String?) = schools.keys.joinToString("", "<select name=\"$SCHOOL_LIST\"><option value=\"\"></option>", "</select>") { "<option value=\"$it\">$it</option>" } +
+        schools[picked]?.let { (lat, lon) -> "<input type=\"hidden\" name=\"hfSchoolPosition\" value=\"{^Position^:{^Latitude^:$lat,^Longitude^:$lon}}\">" }.orEmpty()
 
     private fun stopRows(child: String): String {
         val stops = stopsOf[child] ?: stops
@@ -133,6 +160,7 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
         const val PASSWORD = "made-up"
         const val CHILD = "child"
         private const val HOST = "127.0.0.1"
+        private const val SCHOOL_LIST = "x\$cbSchool"
         private val certificate by lazy { HeldCertificate.Builder().addSubjectAlternativeName(HOST).build() }
 
         /** The list of certificates that makes a phone trust the portal's. Not PKCS12: without a password, it would read as empty. */

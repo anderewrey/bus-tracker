@@ -67,7 +67,6 @@ class NavigationTest {
 
     @Before
     fun loggedIn() {
-        forgetOtherTests(app)
         // Nothing answers there.
         Store(app).saveLogin("http://127.0.0.1:9", "parent@example.com", "password")
         Store(app).runs = listOf(am, pm)
@@ -307,6 +306,16 @@ class NavigationTest {
         open()
         morning.startIsRefusedAt("7:03")
         opensFromSettings("B101 AM: watching didn't start", list)
+    }
+
+    /** Log out is there, to log in with the new password. */
+    @Test
+    fun aRefusedLoginOpensBusPlanner() {
+        aSchoolDay()
+        portal.passwordChanged = true
+        morning.startsAt("7:03", onItsWay)
+        open()
+        opensFromSettings("Watching stopped: BusPlanner login refused", "BusPlanner")
     }
 
     @Test

@@ -47,7 +47,6 @@ object AppLog {
     /** Opens the log folder, drops files older than a week and shows today's lines. */
     @Synchronized
     fun init(context: Context) {
-        if (dir != null) return
         readBuild(context)
         val d = File(context.filesDir, "logs").apply { mkdirs() }
         dir = d

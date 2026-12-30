@@ -7,7 +7,6 @@ import android.app.Application
 import android.app.NotificationManager
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -16,7 +15,6 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -70,10 +68,7 @@ class ScreensTest {
     @Before
     fun forget() = forgetOtherTests(app)
 
-    /** The switch or box on the same line as [label]. */
-    private fun switch(label: String) = screen.onNodeWithText(label).fetchSemanticsNode().boundsInRoot.center.y.let { y ->
-        screen.onNode(isToggleable() and SemanticsMatcher("beside $label") { y in it.boundsInRoot.top..it.boundsInRoot.bottom })
-    }
+    private fun switch(label: String) = screen.switch(label)
 
     @Test
     fun aDayIsRemovedFromEveryRunThenAddedBack() {

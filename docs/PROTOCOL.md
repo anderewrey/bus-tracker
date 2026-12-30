@@ -29,6 +29,7 @@ The site is ASP.NET WebForms, so every POST must send back the page's hidden fie
 | `__EVENTTARGET` | `ctl00$MainContent$glogin$lLogin$btnLogin` |
 
 3. **Success** is a 302 response that does not point to `/Login`, together with the `.ASPXAUTH` and `SubscriberAUTH` cookies.
+   An HTTP 5xx, or a page without the login form, means the portal is down: try again at the next check.
    Anything else is a login failure. Show it to the user, and don't retry in a loop.
 
 The login form has no CAPTCHA. The reCAPTCHA exists only on account creation, which the app never touches.

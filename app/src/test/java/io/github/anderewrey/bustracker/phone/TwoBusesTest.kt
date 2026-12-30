@@ -121,6 +121,18 @@ class TwoBusesTest {
         assertEquals(nothing, phone.shown)
     }
 
+    /** The password changed on BusPlanner's site: neither alarm can ring, said once. */
+    @Test
+    fun aRefusedLoginStopsBoth() {
+        bothWatched()
+        portal.passwordChanged = true
+        portal.dropSession()
+        phone.check("7:40", atTheStop, atTheStop)
+        assertEquals(emptySet<String>(), phone.watching)
+        assertEquals(listOf("Watching stopped: BusPlanner login refused"), phone.shown)
+        assertEquals(1, portal.refusals)
+    }
+
     /** From 7:33, both runs are watched. */
     private fun bothWatched() {
         prepare(b101, b102)

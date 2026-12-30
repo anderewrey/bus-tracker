@@ -348,7 +348,9 @@ object Session {
             block(client)
         } catch (_: SessionExpired) {
             AppLog.log("session dropped by the server, logging in again")
+            loggedIn = false
             client.login(email, password)
+            loggedIn = true
             block(client)
         }
         lastRequestAt = SystemClock.elapsedRealtime()
