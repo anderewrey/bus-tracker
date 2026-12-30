@@ -101,6 +101,18 @@ private fun serviceIntent(context: Context, action: String, key: String): Pendin
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
+/** What the alerts with a sound of their own share. */
+private fun alertBuilder(context: Context, type: Ringing, title: String, text: String?, open: PendingIntent): Notification.Builder {
+    val b = Notification.Builder(context, channelId(context, type))
+        .setSmallIcon(R.drawable.ic_bus)
+        .setContentTitle(title)
+        .setContentText(text)
+        .setContentIntent(open)
+    // Do Not Disturb lets alarms through; the channel's sound is an alarm too (Channels.kt).
+    if (AppSettings(context).quietOverride) b.setCategory(Notification.CATEGORY_ALARM)
+    return b
+}
+
 /**
  * The main-zone alarm, posted in place of the run's tracking notification (one notification per
  * run). The only alert that rings like a ringtone (insistent) until it is opened, silenced, swiped
@@ -110,31 +122,19 @@ private fun serviceIntent(context: Context, action: String, key: String): Pendin
 fun zoneAlert(context: Context, key: String, title: String, text: String): Notification {
     val open = openAppIntent(context, runNotificationId(key)) { putExtra(EXTRA_RUN, key) }
     val silence = serviceIntent(context, MonitorService.ACTION_SILENCE, key)
-    val b = Notification.Builder(context, channelId(context, Ringing.MAIN_ZONE))
-        .setSmallIcon(R.drawable.ic_bus)
-        .setContentTitle(title)
-        .setContentText(text)
-        .setContentIntent(open)
+    val n = alertBuilder(context, Ringing.MAIN_ZONE, title, text, open)
         .setDeleteIntent(silence)
         .addAction(Notification.Action.Builder(null, "Open map", open).build())
         .addAction(Notification.Action.Builder(null, "Silence", silence).build())
-    // Do Not Disturb lets alarms through; the channel's sound is an alarm too (Channels.kt).
-    if (AppSettings(context).quietOverride) b.setCategory(Notification.CATEGORY_ALARM)
-    val n = b.build()
+        .build()
     n.flags = n.flags or Notification.FLAG_INSISTENT
     return n
 }
 
 /** An alert that sounds once, on its [type]'s own channel; opening it opens the run's map. [long]: the text when expanded. */
 private fun soundOnceAlert(context: Context, type: Ringing, key: String, id: Int, title: String, text: String?, long: String? = null): Notification {
-    val b = Notification.Builder(context, channelId(context, type))
-        .setSmallIcon(R.drawable.ic_bus)
-        .setContentTitle(title)
-        .setContentText(text)
-        .setContentIntent(openAppIntent(context, id) { putExtra(EXTRA_RUN, key) })
-        .setAutoCancel(true)
+    val b = alertBuilder(context, type, title, text, openAppIntent(context, id) { putExtra(EXTRA_RUN, key) }).setAutoCancel(true)
     if (long != null) b.setStyle(Notification.BigTextStyle().bigText(long))
-    if (AppSettings(context).quietOverride) b.setCategory(Notification.CATEGORY_ALARM)
     return b.build()
 }
 
@@ -155,16 +155,12 @@ fun headsUpAlert(context: Context, key: String, title: String, text: String? = n
 /** The app can't watch the bus: it stays until the user opens it, on [screen] or the run's map, or taps Got it. */
 private fun postOutage(context: Context, key: String, title: String, text: String, screen: String? = null) {
     val open = openAppIntent(context, outageId(key)) { putExtra(EXTRA_RUN, key).putExtra(EXTRA_OUTAGE, true).putExtra(EXTRA_SCREEN, screen) }
-    val b = Notification.Builder(context, channelId(context, Ringing.OUTAGE))
-        .setSmallIcon(R.drawable.ic_bus)
-        .setContentTitle(title)
-        .setContentText(text)
+    val n = alertBuilder(context, Ringing.OUTAGE, title, text, open)
         .setStyle(Notification.BigTextStyle().bigText(text))
-        .setContentIntent(open)
         .setOngoing(true)
         .addAction(Notification.Action.Builder(null, "Got it", serviceIntent(context, MonitorService.ACTION_ACKNOWLEDGE, key)).build())
-    if (AppSettings(context).quietOverride) b.setCategory(Notification.CATEGORY_ALARM)
-    context.getSystemService(NotificationManager::class.java).notify(outageId(key), b.build())
+        .build()
+    context.getSystemService(NotificationManager::class.java).notify(outageId(key), n)
 }
 
 /** Posts a test heads-up, so its sound can be checked too. */
