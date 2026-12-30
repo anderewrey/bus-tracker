@@ -4,6 +4,10 @@ What changed in each version. Each section is the text of that version's [releas
 
 ## Since last release
 
+### Improved
+
+- A notification tells you when BusPlanner refuses your login, such as after a password change.
+
 ### Fixed
 
 - When BusPlanner is down as watching starts, then comes back, the alarm still rings.

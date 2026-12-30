@@ -44,7 +44,9 @@ const val EXTRA_RUN = "run"
 const val EXTRA_SCREEN = "screen"
 const val SCREEN_CHANGES = "changes"
 const val SCREEN_RUNS = "runs"
+const val SCREEN_BUSPLANNER = "busplanner"
 private const val CHANGES_ID = 0x5C4E
+private const val LOGIN_ID = 0x5C4F
 /**
  * How long the main-zone alarm takes the place of the tracking line: then the line comes back
  * and any sound left stops (DESIGN.md §7.2). A volume key stops the sound sooner.
@@ -413,6 +415,9 @@ class MonitorService : Service() {
     private suspend fun poll() {
         try {
             pollRounds()
+        } catch (_: LoginFailed) {
+            // A refused password must not be retried every 30 s.
+            loginRefused()
         } finally {
             Session.setNextCheck(null)
         }
@@ -431,7 +436,7 @@ class MonitorService : Service() {
                 }
                 applyEvents(run, watchers.getValue(key).beforeCheck(run, now))
                 if (key !in watchers) continue
-                val status = read(run, manual)
+                val status = Session.poll(this, run, manual)
                 watchers[key]?.let { applyEvents(run, it.check(run, Session.zones.value, status.reading, status.kept), status) }
                 if (key in watchers) {
                     showStatus(run, status)
@@ -544,12 +549,14 @@ class MonitorService : Service() {
         postBusAlert(this, run.key.hashCode() + 2, "${run.bus}: BusPlanner reports no vehicle", message)
     }
 
-    private suspend fun read(run: Run, refreshButton: Boolean): RunStatus = try {
-        Session.poll(this, run, refreshButton)
-    } catch (_: LoginFailed) {
-        // A refused password must not be retried every 30 s.
-        for (key in watchers.keys.toList()) stop(key, "login refused")
-        RunStatus(null, "Login failed. Log out and log in again.", null)
+    /** BusPlanner refused the login, the same for every run. No alarm can ring any more: say so. */
+    private fun loginRefused() {
+        val keys = watchers.keys.toList()
+        for (key in keys) stop(key, "login refused")
+        postBusAlert(
+            this, LOGIN_ID, "Watching stopped: BusPlanner login refused",
+            "No alarm for ${keys.joinToString()}. If your password changed, log out, then log in with the new one.", SCREEN_BUSPLANNER,
+        )
     }
 
     private fun notification(run: Run, status: RunStatus): Notification {

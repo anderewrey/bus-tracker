@@ -24,6 +24,7 @@ class SchoolMorningTest {
     private val alarm = "B101 entered Home zone"
     private val tracking = "B101 AM"
     private val noVehicle = "B101: BusPlanner reports no vehicle"
+    private val refused = "Watching stopped: BusPlanner login refused"
     private val nothing = emptyList<String>()
     private val late15 = "Delayed 15 minutes from original time"
     private val late30 = "Delayed 30 minutes from original time"
@@ -102,6 +103,29 @@ class SchoolMorningTest {
         phone.check("8:04", pastTheStop)
         assertEquals(emptySet<String>(), phone.watching)
         assertEquals(nothing, phone.shown)
+    }
+
+    /** The parent changed the password on BusPlanner's site the evening before. */
+    @Test
+    fun aRefusedPasswordIsSaid() {
+        portal.passwordChanged = true
+        phone.startsAt("7:03", onItsWay)
+        assertEquals(emptySet<String>(), phone.watching)
+        assertEquals(listOf(refused), phone.shown)
+        assertEquals("not tried again and again", 1, portal.refusals)
+        assertEquals("tomorrow 07:03", phone.nextStart)
+    }
+
+    /** The parent changes the password while the bus is on its way, and BusPlanner drops the login. */
+    @Test
+    fun aPasswordRefusedWhileWatchingIsSaid() {
+        phone.startsAt("7:03", onItsWay)
+        portal.passwordChanged = true
+        portal.dropSession()
+        phone.check("7:20", onItsWay)
+        assertEquals(emptySet<String>(), phone.watching)
+        assertEquals(listOf(refused), phone.shown)
+        assertEquals(1, portal.refusals)
     }
 
     /** The phone loses the network for a few checks, then finds it again before the bus comes. */

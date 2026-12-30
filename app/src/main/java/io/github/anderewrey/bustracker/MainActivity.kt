@@ -68,6 +68,7 @@ import io.github.anderewrey.bustracker.net.portalAddress
 import io.github.anderewrey.bustracker.monitor.EXTRA_RUN
 import io.github.anderewrey.bustracker.monitor.EXTRA_SCREEN
 import io.github.anderewrey.bustracker.monitor.MonitorService
+import io.github.anderewrey.bustracker.monitor.SCREEN_BUSPLANNER
 import io.github.anderewrey.bustracker.monitor.SCREEN_CHANGES
 import io.github.anderewrey.bustracker.monitor.SCREEN_RUNS
 import io.github.anderewrey.bustracker.ui.ChangesScreen
@@ -146,10 +147,11 @@ private enum class View { MAP, SETUP, CHANGES, WATCHING_DAYS, BUSPLANNER, OVERVI
 /** A page open above the run list: a [view], and the run's key or the school's name it is about. */
 private data class Page(val view: View, val about: String = "")
 
-/** Where a notification leads: a run's map, Changes or the run list. Null for the app's icon or a test alarm. */
+/** Where a notification leads: a run's map, Changes, BusPlanner or the run list. Null for the app's icon or a test alarm. */
 private fun pagesOf(intent: Intent): List<Page>? = when (intent.getStringExtra(EXTRA_SCREEN)) {
     SCREEN_CHANGES -> listOf(Page(View.CHANGES))
     SCREEN_RUNS -> emptyList()
+    SCREEN_BUSPLANNER -> listOf(Page(View.BUSPLANNER))
     else -> intent.getStringExtra(EXTRA_RUN)?.takeIf { key -> Session.runs.value.any { it.key == key } }?.let { listOf(Page(View.MAP, it)) }
 }
 

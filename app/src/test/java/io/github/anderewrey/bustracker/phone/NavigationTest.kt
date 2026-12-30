@@ -308,6 +308,16 @@ class NavigationTest {
         opensFromSettings("B101 AM: watching didn't start", list)
     }
 
+    /** Log out is there, to log in with the new password. */
+    @Test
+    fun aRefusedLoginOpensBusPlanner() {
+        aSchoolDay()
+        portal.passwordChanged = true
+        morning.startsAt("7:03", onItsWay)
+        open()
+        opensFromSettings("Watching stopped: BusPlanner login refused", "BusPlanner")
+    }
+
     @Test
     fun aNewScheduleOpensTheChanges() {
         aSchoolDay()

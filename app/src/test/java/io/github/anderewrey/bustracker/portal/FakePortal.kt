@@ -62,6 +62,12 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
     var down = false
     /** The phone can't reach BusPlanner: the connection is cut before any answer. */
     var unreachable = false
+    /** The parent changed the password on the portal: the one the app knows is refused. */
+    var passwordChanged = false
+
+    /** How many times a login was refused. */
+    var refusals = 0
+        private set
 
     /** How many times a login was accepted. */
     var logins = 0
@@ -102,7 +108,10 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
     }
 
     private fun login(form: Map<String, String>): MockResponse {
-        if (form[LOGIN_USER] != USER || form[LOGIN_PASSWORD] != PASSWORD) return page("The login was not accepted")
+        if (passwordChanged || form[LOGIN_USER] != USER || form[LOGIN_PASSWORD] != PASSWORD) {
+            refusals++
+            return page("The login was not accepted")
+        }
         logins++
         session = "login$logins"
         return redirect(PAGE).newBuilder().addHeader("Set-Cookie", ".ASPXAUTH=$session; path=/").build()
