@@ -112,7 +112,7 @@ fun SettingsScreen(onBack: () -> Unit, onDebug: () -> Unit, onImported: () -> Un
 
         // A tool, not a main view. Schools, runs and zones open from the run list's header.
         Section("Troubleshooting")
-        NavRow("Debug", "The log, test alarm and test geocoder.", onDebug)
+        NavRow("Debug", "The log and test alarm.", onDebug)
 
         if (isTestBuild(context)) {
             Section("Test build")

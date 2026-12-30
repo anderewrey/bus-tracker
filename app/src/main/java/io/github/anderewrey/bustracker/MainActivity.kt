@@ -85,7 +85,6 @@ import androidx.compose.ui.Alignment
 import io.github.anderewrey.bustracker.monitor.ensureChannels
 import io.github.anderewrey.bustracker.monitor.testRing
 import io.github.anderewrey.bustracker.ui.MapScreen
-import io.github.anderewrey.bustracker.ui.GeocoderTest
 import io.github.anderewrey.bustracker.ui.AlarmSwitch
 import io.github.anderewrey.bustracker.ui.DetailLine
 import io.github.anderewrey.bustracker.ui.RunTitle
@@ -422,7 +421,6 @@ fun DebugScreen(onBack: () -> Unit) {
             // The answer is a line of the log below.
             OutlinedButton(onClick = { scope.launch { Updates.checkNow(context) } }) { Text("Check for update") }
         }
-        GeocoderTest(Modifier.padding(horizontal = 8.dp))
         if (lines.isEmpty()) Text("Nothing logged yet.", Modifier.padding(8.dp))
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
             items(lines) { Text(it, fontFamily = FontFamily.Monospace, fontSize = 11.sp) }

@@ -248,7 +248,7 @@ Opened from **Settings ›** in the run list's header. Settings is how the phone
 - **Bus alerts:** the "No vehicle" warning at watching start and BusPlanner's late or cancelled notices, each on or off (both on by default), then the notices' own Sound, Vibration, Test alarm and Android settings.
 - **Quiet mode:** the Quiet mode override switch (§7.1).
 - **Display:** "Distance to the stop", on by default. Off, the status line starts with the street ("This Street" instead of "1.1 km · This Street") on the cards, the map and the notification, from the next check, because the distance is of no use to some parents. Whatever the switch, the distance is gone once the bus has left the main zone in the period, because it is past the stop. Only a bus counted inside the zone can leave it, so one that crossed it before the heads-up keeps its distance.
-- **Troubleshooting:** a "Debug ›" row: the Log, Test alarm, Check for update (§8, Updates) and Test geocoder.
+- **Troubleshooting:** a "Debug ›" row: the Log, Test alarm and Check for update (§8, Updates).
 - **Test build** (test builds only): **Import from Bus Tracker** (§8, Configuration import).
 - These settings are kept apart from the login: logging out keeps them.
 
@@ -374,7 +374,6 @@ There is no decoration: no coloured icon, no map snapshot, nothing beyond what t
   - **A status field that never blocks:** the checks, the zones, the end rules and the alarm never wait for the geocoder. A new bus position starts a lookup in the background and gives up the run's previous one; an answer for a position the bus has left is dropped; 10 s at most. Meanwhile the line says `finding street…` (`920 m · finding street…`), then the street(s) as soon as the answer comes: on the screens at once, and on the tracking notification in silence, except while its alarm rings (an update would stop the sound; the next check brings it). No answer, more than 10 s, or no geocoder on the phone: `street unknown`. At the school, the school's name, with no lookup.
   - Each `poll` line in the Log ends its bus position with the place the screen shows then, `(This Street)`, `(finding street…)` or the school's name. The Log also has one line per lookup with how long it took: `street at 44.70000,-63.30000: This Street (182 ms)`, `unknown (95 ms)` when the geocoder answered without a street or failed, `expired` past 10 s (a lookup given up for a newer position isn't logged).
   - Android 13+ asks through a listener; Android 10 to 12's blocking call runs on a background thread, never the main one.
-  - **Test geocoder** (Debug screen): looks up a point (filled in with the last bus position) and lists the 10 candidates (`featureName`, `thoroughfare`, `subThoroughfare`, first address line, position and distance) and the street text the app would show. On the screen only, never in the Log.
 - **Buttons:** Open map and **Silence** (stops the sound only).
 - **Opening one** shows its page, whatever page the app was left on; Back then leads to the run list. A test alarm leaves the page as it is.
   - **The bus** (tracking, heads-up zone, main zone, BusPlanner notice): the run's map.
