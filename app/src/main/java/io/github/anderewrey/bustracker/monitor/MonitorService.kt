@@ -512,13 +512,10 @@ class MonitorService : Service() {
                         backToTracking(run.key, run)
                     }
                 }
-                is WatchEvent.Outage -> {
-                    val cause = status?.line.orEmpty().removePrefix("Error: ")
-                    postOutage(
-                        this, run.key, "${run.bus}: no alarm while BusPlanner can't be read",
-                        "No bus position since ${clock(event.since)} ($cause). Watch for the bus yourself; the app keeps trying.",
-                    )
-                }
+                is WatchEvent.Outage -> postOutage(
+                    this, run.key, "${run.bus}: no alarm while BusPlanner can't be read",
+                    "No bus position since ${clock(event.since)} (${status?.problem}). Watch for the bus yourself; the app keeps trying.",
+                )
                 is WatchEvent.Parked -> Session.markParked(this, event.school.name, event.spot, pm = run.isPm)
                 is WatchEvent.End -> stop(run.key, event.reason)
                 is WatchEvent.PeriodOver -> stop(run.key, "monitoring period ended")
