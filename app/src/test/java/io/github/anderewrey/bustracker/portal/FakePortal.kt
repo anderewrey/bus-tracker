@@ -69,6 +69,8 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
     var unreachable = false
     /** The parent changed the password on the portal: the one the app knows is refused. */
     var passwordChanged = false
+    /** BusPlanner answers a login with "too many requests", whatever the password. */
+    var tooManyLogins = false
     /** The account the portal accepts. */
     var user = USER
     var password = PASSWORD
@@ -117,6 +119,7 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
     }
 
     private fun login(form: Map<String, String>): MockResponse {
+        if (tooManyLogins) return MockResponse(code = 429)
         if (passwordChanged || !form[LOGIN_USER].equals(user, ignoreCase = true) || form[LOGIN_PASSWORD] != password) {
             refusals++
             return page("The login was not accepted")

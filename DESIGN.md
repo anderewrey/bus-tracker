@@ -257,7 +257,7 @@ Opened from **Settings ›** in the run list's header. Settings is how the phone
 ### 5.2.1 BusPlanner page
 
 Opened from **BusPlanner ›** in the run list's header, beside **Settings ›**. Everything that comes from BusPlanner; Settings keeps how the phone reacts.
-- **Account:** the portal and email, and **Log out**, which forgets the password only. Logging in again with the same email brings back the runs with their settings; another email starts with new runs.
+- **Account:** the portal and email, and **Log out**, which forgets the password only. Logging in again with the same email brings back the runs with their settings, and a period under way goes on; another email starts with new runs.
 - **Reload from BusPlanner:** **Reload**, with the last one: "Last: today 7:03 AM (daily) · no change" (or "by hand", "2 change(s)"). Changes found open the Changes screen. It also fetches today's notices.
 - **Schedule changes:** "N waiting · See changes ›", or "None waiting." The card on the run list stays.
 - Today's notices are not here: they show beside each run on the bus cards (§7.3).
@@ -348,8 +348,8 @@ These are Android NotificationChannels, created on the first app launch. Android
 | Heads-up zone | The bus entered the run's heads-up zone. | Sounds once (§6.1) |
 | Main zone | The bus entered the main zone. | Rings until acknowledged |
 | BusPlanner notice | A late or cancelled bus, from the alerts API (§2.4). Title `B102: Delayed 15 minutes from original time`, the comment in full, then `RouteRun · posted 7:36 AM`. | Sounds once |
-| Bus alert | A rescan found changes (§3.2), BusPlanner has no vehicle at watching start, watching didn't start, or BusPlanner refused the login. | Sounds once |
-| BusPlanner not answering | No check has worked for 3 minutes while an alarm is expected. | Stays until **Got it** or opened; an outage sounds again every minute until then |
+| Bus alert | A rescan found changes (§3.2), BusPlanner has no vehicle at watching start, or watching didn't start. | Sounds once |
+| BusPlanner not answering | No check has worked for 3 minutes while an alarm is expected, or BusPlanner refused the login. | Stays until **Got it** or opened; an outage sounds again every minute until then |
 | Watching | A live status line. | Silent and ongoing |
 
 **Only the main zone rings,** so an insistent sound always means the bus is there. Everything else sounds once at a time. The main zone's alarm works like a ringtone or a clock alarm:

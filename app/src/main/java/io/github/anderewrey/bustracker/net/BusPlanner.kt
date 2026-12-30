@@ -171,7 +171,7 @@ class BusPlannerClient(val base: String) {
         // A login hands out new cookies on purpose.
         sessionLost = null
         if (!ok) {
-            throw LoginFailed("BusPlanner did not accept the login")
+            throw LoginFailed("BusPlanner did not accept the login" + if (status >= 400) " (HTTP $status)" else "")
         }
     }
 

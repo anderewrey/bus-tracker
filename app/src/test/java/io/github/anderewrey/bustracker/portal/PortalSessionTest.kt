@@ -34,6 +34,13 @@ class PortalSessionTest {
         assertThrows(LoginFailed::class.java) { portal.client.login(FakePortal.USER, "wrong") }
     }
 
+    /** The parent sees that it isn't about the password. */
+    @Test
+    fun anUnusualRefusalSaysItsCode() {
+        portal.tooManyLogins = true
+        assertEquals("BusPlanner did not accept the login (HTTP 429)", assertThrows(LoginFailed::class.java) { portal.login() }.message)
+    }
+
     /** A portal that is down says nothing about the password. */
     @Test
     fun aPortalThatIsDownRefusesNothing() {

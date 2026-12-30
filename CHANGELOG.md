@@ -7,7 +7,7 @@ What changed in each version. Each section is the text of that version's [releas
 ### Improved
 
 - When BusPlanner can't be read for 3 minutes, a notification tells you to watch for the bus yourself. It sounds every minute until you answer it.
-- A notification tells you when BusPlanner refuses your login, such as after a password change.
+- A notification tells you when BusPlanner refuses your login, such as after a password change. Once you log in again, watching goes on.
 
 ### Fixed
 
