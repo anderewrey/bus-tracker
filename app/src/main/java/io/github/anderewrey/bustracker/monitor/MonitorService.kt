@@ -462,8 +462,7 @@ class MonitorService : Service() {
                 applyEvents(run, watchers.getValue(key).beforeCheck(run, now))
                 if (key !in watchers) continue
                 val status = Session.poll(this, run, manual)
-                watchers[key]?.let { applyEvents(run, listOfNotNull(it.outage(run, Session.zones.value, !status.kept, LocalDateTime.now())), status) }
-                watchers[key]?.let { applyEvents(run, it.check(run, Session.zones.value, status.reading, status.kept), status) }
+                watchers[key]?.let { applyEvents(run, it.check(run, Session.zones.value, status.reading, LocalDateTime.now(), status.kept), status) }
                 if (key in watchers) {
                     showStatus(run, status)
                     if (firstCheck.remove(key)) warnIfNoVehicle(run, status)

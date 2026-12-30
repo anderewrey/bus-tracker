@@ -129,9 +129,8 @@ class Watcher(run: Run, zones: List<Zone>, schools: List<SchoolSpot>, period: Pe
     private var delayMin = 0
     /** The first of the failed checks in a row; null when the last one worked. */
     private var failingSince: LocalDateTime? = null
-    /** When the outage was last said; null when it wasn't. */
-    private var outageSaid: LocalDateTime? = null
-    private var outageAcknowledged = false
+    /** When the outage is next said; null once acknowledged. */
+    private var sayOutageAt: LocalDateTime? = null
     private var inMainZone = false
     private var inHeadsUpZone = false
     /** Whether "bus in the main zone before the heads-up" was logged this period. */
@@ -195,10 +194,11 @@ class Watcher(run: Run, zones: List<Zone>, schools: List<SchoolSpot>, period: Pe
      * where the bus parks, then the end of watching, the only one that can stop it.
      *
      * [kept]: the check failed and [reading] is the previous one (RunStatus.kept): nothing new to
-     * decide on. Counted again, it made "parked at the school" out of a moving bus.
+     * decide on but the outage. Counted again, it made "parked at the school" out of a moving bus.
      */
-    fun check(run: Run, zones: List<Zone>, reading: Reading?, kept: Boolean = false): List<WatchEvent> {
-        if (kept) return emptyList()
+    fun check(run: Run, zones: List<Zone>, reading: Reading?, now: LocalDateTime, kept: Boolean = false): List<WatchEvent> {
+        if (kept) return listOfNotNull(outage(run, zones, now))
+        failingSince = null
         val lat = reading?.busLat ?: return emptyList()
         val lon = reading.busLon ?: return emptyList()
         return listOfNotNull(
@@ -209,28 +209,21 @@ class Watcher(run: Run, zones: List<Zone>, schools: List<SchoolSpot>, period: Pe
         )
     }
 
-    /**
-     * Whether the check at [now] [worked]. Nothing to say while no alarm is expected: no main
-     * zone, or it already rang.
-     */
-    fun outage(run: Run, zones: List<Zone>, worked: Boolean, now: LocalDateTime): WatchEvent? {
-        if (worked) {
-            failingSince = null
-            outageSaid = null
-            outageAcknowledged = false
-            return null
+    /** The check at [now] failed. Nothing to say while no alarm is expected: no main zone, or it already rang. */
+    private fun outage(run: Run, zones: List<Zone>, now: LocalDateTime): WatchEvent? {
+        val since = failingSince ?: now.also {
+            failingSince = it
+            sayOutageAt = it.plusMinutes(OUTAGE_AFTER_MIN)
         }
-        val since = failingSince ?: now.also { failingSince = it }
-        if (outageAcknowledged || marks.rang || mainZoneOf(run, zones) == null) return null
-        val last = outageSaid
-        if (now < (last?.plusMinutes(OUTAGE_AGAIN_MIN) ?: since.plusMinutes(OUTAGE_AFTER_MIN))) return null
-        outageSaid = now
-        return WatchEvent.Outage(since, again = last != null)
+        val due = sayOutageAt ?: return null
+        if (now < due || marks.rang || mainZoneOf(run, zones) == null) return null
+        sayOutageAt = now.plusMinutes(OUTAGE_AGAIN_MIN)
+        return WatchEvent.Outage(since, again = due > since.plusMinutes(OUTAGE_AFTER_MIN))
     }
 
     /** The user answered the warning: it doesn't come back for this outage. */
     fun acknowledgeOutage() {
-        outageAcknowledged = failingSince != null
+        sayOutageAt = null
     }
 
     /**
