@@ -133,6 +133,7 @@ class FirstDayTest {
         phone.runService()
         phone.check("7:10", onItsWay)
         assertEquals(setOf("B101 AM"), phone.watching)
+        assertEquals("the refused login is over", listOf("B101 AM"), phone.shown)
     }
 
     @Test

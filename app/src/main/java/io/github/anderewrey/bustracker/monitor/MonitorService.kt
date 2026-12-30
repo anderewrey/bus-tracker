@@ -463,6 +463,8 @@ class MonitorService : Service() {
                 if (key !in watchers) continue
                 val status = Session.poll(this, run, manual)
                 watchers[key]?.let { applyEvents(run, it.check(run, Session.zones.value, status.reading, LocalDateTime.now(), status.kept), status) }
+                // Watching goes on after a new login: the refused one is over.
+                if (!status.kept) getSystemService(NotificationManager::class.java).cancel(outageId(LOGIN_KEY))
                 if (key in watchers) {
                     showStatus(run, status)
                     if (firstCheck.remove(key)) warnIfNoVehicle(run, status)
