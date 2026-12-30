@@ -65,6 +65,7 @@ import io.github.anderewrey.bustracker.data.Store
 import io.github.anderewrey.bustracker.net.LATEST_APK
 import io.github.anderewrey.bustracker.net.BadPortal
 import io.github.anderewrey.bustracker.net.portalAddress
+import io.github.anderewrey.bustracker.monitor.EXTRA_OUTAGE
 import io.github.anderewrey.bustracker.monitor.EXTRA_RUN
 import io.github.anderewrey.bustracker.monitor.EXTRA_SCREEN
 import io.github.anderewrey.bustracker.monitor.MonitorService
@@ -133,7 +134,8 @@ class MainActivity : ComponentActivity() {
     /** Where a notification leads replaces the pages left open. Opening a run's notification answers its alarm, as Silence does. */
     private fun follow(intent: Intent) {
         pagesOf(intent)?.let { pages.value = it }
-        intent.getStringExtra(EXTRA_RUN)?.let { MonitorService.silence(this, it) }
+        val key = intent.getStringExtra(EXTRA_RUN) ?: return
+        if (intent.getBooleanExtra(EXTRA_OUTAGE, false)) MonitorService.acknowledgeOutage(this, key) else MonitorService.silence(this, key)
     }
 
     override fun onNewIntent(intent: Intent) {

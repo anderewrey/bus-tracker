@@ -20,8 +20,8 @@ const val WATCHING_CHANNEL = "tracking"
 const val BUS_ALERT_CHANNEL = "bus_alerts"
 
 /**
- * The alerts whose sound the user can change: the main zone rings until acknowledged, the others
- * sound once (DESIGN.md §7.1). Android fixes a channel's sound once it exists, so a new sound or
+ * The alerts with a sound of their own: the main zone rings until acknowledged, the others
+ * don't (DESIGN.md §7.1). Android fixes a channel's sound once it exists, so a new sound or
  * quiet-mode setting makes a new channel with a versioned id; the old one is deleted. Version 0 is
  * the id earlier versions created.
  */
@@ -29,6 +29,7 @@ enum class Ringing(val base: String, val title: String, val description: String)
     MAIN_ZONE("main_zone", "Main zone", "Rings until acknowledged when the bus enters the main zone"),
     NOTICE("bus_notices", "BusPlanner notices", "Sounds once when BusPlanner reports a late or cancelled bus"),
     HEADS_UP("heads_up", "Heads-up zone", "Sounds once when the bus enters the heads-up zone"),
+    OUTAGE("outage", "BusPlanner not answering", "Sounds until acknowledged when the app can't watch the bus"),
 }
 
 fun channelId(context: Context, type: Ringing): String {

@@ -136,7 +136,7 @@ The AM and PM runs of the same bus are separate runs, each with its own zones an
   A student only changes bus when changing school.
 - **Interval:** a fixed 30 s.
 - **On an expired session:** log in again silently, then carry on (§2.2).
-- **BusPlanner down** (HTTP 5xx, or no login form): the checks go on until the period's end.
+- **BusPlanner down** (HTTP 5xx, or no login form): the checks go on until the period's end. After 3 minutes without a check that works, for this or a missing network, a notification asks the user to watch for the bus (§7.1).
 - **Login refused:** every watched run stops, with a notification (§7.1): more tries could lock the account.
 - **Map refresh = countdown ring** (top right of the map). While the run is watched, a ring empties over the 30 s until the next automatic check, with the seconds left in the middle; it spins during a check. A tap checks now, through the watching loop, and the 30 s start again from that tap. A tap during a check is ignored. When the run is not watched: a plain ↻; a tap checks once. Left of it, the run's Alarm switch with a bell in its thumb and no label.
 - **Bus position only while watched:** once a run's watching stops, its map shows no bus, its card shows no status line and its map says `Not watching` instead; the run's stop and zones stay. Opening the map of a run not watched shows no bus either, even with a position in memory. A tap on ↻ there shows the bus and the line until the map is closed; on the next opening they are gone again. The rule is decided when the screen is drawn (`shownStatus`): watched, or the answer to a ↻ made since this map was opened. Nothing is erased, so a check that ends just after watching stopped can't bring the bus back. The Log keeps every reading.
@@ -349,9 +349,10 @@ These are Android NotificationChannels, created on the first app launch. Android
 | Main zone | The bus entered the main zone. | Rings until acknowledged |
 | BusPlanner notice | A late or cancelled bus, from the alerts API (§2.4). Title `B102: Delayed 15 minutes from original time`, the comment in full, then `RouteRun · posted 7:36 AM`. | Sounds once |
 | Bus alert | A rescan found changes (§3.2), BusPlanner has no vehicle at watching start, watching didn't start, or BusPlanner refused the login. | Sounds once |
+| BusPlanner not answering | No check has worked for 3 minutes while an alarm is expected. | Stays until **Got it** or opened; an outage sounds again every minute until then |
 | Watching | A live status line. | Silent and ongoing |
 
-**Only the main zone rings,** so an insistent sound always means the bus is there. Everything else sounds once. The main zone's alarm works like a ringtone or a clock alarm:
+**Only the main zone rings,** so an insistent sound always means the bus is there. Everything else sounds once at a time. The main zone's alarm works like a ringtone or a clock alarm:
 - The sound (and vibration, if on) loops until the user opens the notification, taps Silence, or swipes it away.
 - This uses Android's insistent flag.
 
@@ -378,7 +379,7 @@ There is no decoration: no coloured icon, no map snapshot, nothing beyond what t
   - Android 13+ asks through a listener; Android 10 to 12's blocking call runs on a background thread, never the main one.
 - **Buttons:** Open map and **Silence** (stops the sound only).
 - **Opening one** shows its page, whatever page the app was left on; Back then leads to the run list. A test alarm leaves the page as it is.
-  - **The bus** (tracking, heads-up zone, main zone, BusPlanner notice): the run's map.
+  - **The bus** (tracking, heads-up zone, main zone, BusPlanner notice, BusPlanner can't be read): the run's map.
   - **Bus schedule changed:** Changes.
   - **Login refused:** the BusPlanner page, for its Log out.
   - **No vehicle, watching didn't start:** the run list. No vehicle is usual on a day off, and opening the app is enough to start watching.
