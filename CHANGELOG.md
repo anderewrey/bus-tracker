@@ -11,6 +11,7 @@ What changed in each version. Each section is the text of that version's [releas
 ### Fixed
 
 - When BusPlanner is down as watching starts, then comes back, the alarm still rings.
+- Logging out, such as to enter a new password, no longer loses your runs' settings. Only logging in with another email does.
 
 ## 0.25
 

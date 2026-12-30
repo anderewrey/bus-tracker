@@ -35,8 +35,7 @@ class OverviewTest {
     fun open() {
         forgetOtherTests(app)
         ZoneStore(app).zones = listOf(home, home.copy(id = "end", name = "End zone"), home.copy(id = "old", name = "Old zone"))
-        Store(app).runs = listOf(morningRun().copy(endRule = EndRule.ENTERS_ZONE, endZone = "end"))
-        Session.init(app)
+        showRuns(app, listOf(morningRun().copy(endRule = EndRule.ENTERS_ZONE, endZone = "end")))
         screen.setContent { OverviewScreen(onBack = {}, onChanges = {}, onSchool = {}, onRun = {}) }
     }
 

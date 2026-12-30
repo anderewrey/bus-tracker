@@ -12,7 +12,12 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import io.github.anderewrey.bustracker.MainActivity
 import io.github.anderewrey.bustracker.Session
+import io.github.anderewrey.bustracker.data.AutoStart
+import io.github.anderewrey.bustracker.data.MONITOR_MINUTES
+import io.github.anderewrey.bustracker.data.Run
 import io.github.anderewrey.bustracker.data.Store
+import io.github.anderewrey.bustracker.data.WORK_DAYS
+import io.github.anderewrey.bustracker.monitor.Scheduler
 import io.github.anderewrey.bustracker.net.StopRow
 import io.github.anderewrey.bustracker.portal.FakePortal
 import org.junit.After
@@ -86,6 +91,51 @@ class FirstDayTest {
         assertEquals(1, portal.logins)
     }
 
+    /** The parent's own days, minutes and zone wait for the next login, and nothing watches until then. */
+    @Test
+    fun aNewPasswordKeepsTheRunsSettings() {
+        val set = setUpThenLogOut()
+        assertEquals(null, phone.nextStart)
+        // Android stops the app, then starts it again.
+        Session.init(context)
+        Scheduler.reschedule(context)
+        assertEquals(emptyList<Run>() to null, Session.runs.value to phone.nextStart)
+
+        portal.password = "a new one"
+        type(FakePortal.PASSWORD)
+        screen.waitFor(phone, "BusPlanner did not accept the login")
+        logIn("a new one", FakePortal.USER.uppercase())
+        assertEquals(set, Session.runs.value.first { it.key == "B101 AM" })
+        assertFalse(Session.autoStart.value.on)
+        Session.setAutoStart(context, AutoStart())
+        assertEquals("today 06:53", phone.nextStart)
+    }
+
+    @Test
+    fun anotherEmailStartsWithNewRuns() {
+        setUpThenLogOut()
+        portal.user = "other@example.com"
+        logIn(email = "other@example.com")
+        val run = Session.runs.value.first { it.key == "B101 AM" }
+        assertEquals(WORK_DAYS to MONITOR_MINUTES, run.days to run.before)
+        assertEquals("other@example.com", Store(context).email)
+        assertEquals(true, Session.autoStart.value.on)
+    }
+
+    /** The morning run as the parent set it, before logging out from the BusPlanner page. */
+    private fun setUpThenLogOut(): Run {
+        logIn()
+        Session.saveZone(context, "B101 AM", home)
+        Session.setDays(context, "B101 AM", DayOfWeek.entries.toSet())
+        Session.setPeriodMinutes(context, "B101 AM", 40, 20)
+        assertEquals("today 06:53", phone.nextStart)
+        Session.setAutoStart(context, AutoStart(on = false))
+        val set = Session.runs.value.first { it.key == "B101 AM" }
+        screen.tap("BusPlanner ›")
+        assertEquals("BusPlanner login", screen.tap("Log out"))
+        return set
+    }
+
     /** The password would travel unencrypted. */
     @Test
     fun anHttpAddressIsRefused() {
@@ -133,15 +183,15 @@ class FirstDayTest {
     )
 
     /** The parent fills the login screen, then taps its button. */
-    private fun type(password: String, address: String = portal.client.base) {
+    private fun type(password: String, address: String = portal.client.base, email: String = FakePortal.USER) {
         screen.onNodeWithText("Portal address").performTextReplacement(address)
-        screen.onNodeWithText("Email").performTextReplacement(FakePortal.USER)
+        screen.onNodeWithText("Email").performTextReplacement(email)
         screen.onNodeWithText("Password").performTextReplacement(password)
         screen.tap("Log in")
     }
 
-    private fun logIn() {
-        type(FakePortal.PASSWORD)
+    private fun logIn(password: String = FakePortal.PASSWORD, email: String = FakePortal.USER) {
+        type(password, email = email)
         phone.waitUntil("the runs are shown") { screen.page() == "Bus runs" }
     }
 }

@@ -8,6 +8,7 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.ConnectivityManager
@@ -18,6 +19,7 @@ import io.github.anderewrey.bustracker.Session
 import io.github.anderewrey.bustracker.data.Run
 import io.github.anderewrey.bustracker.data.SchoolFix
 import io.github.anderewrey.bustracker.data.SchoolStore
+import io.github.anderewrey.bustracker.data.STORE_FILE
 import io.github.anderewrey.bustracker.data.Store
 import io.github.anderewrey.bustracker.data.Zone
 import io.github.anderewrey.bustracker.data.ZoneRole
@@ -86,6 +88,13 @@ internal fun morningStops(bus: String = "B101", address: String = "123 THIS ST")
 internal fun forgetOtherTests(app: Application) {
     Session.logout(app)
     Session.setActive(emptySet())
+}
+
+/** The user is logged in and has [runs], for a screen that never asks BusPlanner anything. */
+internal fun showRuns(app: Application, runs: List<Run>) {
+    app.getSharedPreferences(STORE_FILE, Context.MODE_PRIVATE).edit().putString("password", "never read").commit()
+    Store(app).runs = runs
+    Session.init(app)
 }
 
 /** Where Java finds the certificates to trust. */

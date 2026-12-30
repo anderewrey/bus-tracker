@@ -38,6 +38,14 @@ class Store(context: Context) {
         prefs.edit().putString("portal", portal).putString("email", email).putString("password", encrypt(password)).apply()
     }
 
+    /** False once logged out: the runs saved here then wait for the next login, and nothing watches them. */
+    val loggedIn: Boolean get() = prefs.contains("password")
+
+    /** Logging out forgets the password only: the rest belongs to the email, and comes back with it. */
+    fun logout() {
+        prefs.edit().remove("password").apply()
+    }
+
     fun clear() {
         prefs.edit().clear().apply()
     }
