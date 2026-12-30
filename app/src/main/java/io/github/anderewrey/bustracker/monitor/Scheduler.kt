@@ -41,7 +41,8 @@ object Scheduler {
     fun reschedule(context: Context) {
         val am = context.getSystemService(AlarmManager::class.java)
         val auto = Session.settleAutoStart(context)
-        val next = nextStart(Store(context).runs, LocalDateTime.now(), auto, Store(context).choices)
+        val store = Store(context)
+        val next = nextStart(if (store.loggedIn) store.runs else emptyList(), LocalDateTime.now(), auto, store.choices)
         if (next == null) {
             am.cancel(alarm(context, emptyList()))
             AppLog.log("no automatic start scheduled (automatic start ${autoText(auto)})")

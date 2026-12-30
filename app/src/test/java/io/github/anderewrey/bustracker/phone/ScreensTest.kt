@@ -60,10 +60,7 @@ class ScreensTest {
     private val pm = am.copy(key = "B101 PM", stopType = "PM Dropoff", time = "2:39 PM")
     private val home = Zone("", "Home zone", ZoneRole.MAIN, listOf(44.7365 to -63.3065, 44.7393 to -63.3065, 44.7393 to -63.3028, 44.7365 to -63.3028))
 
-    private fun save(vararg runs: Run) {
-        Store(app).runs = runs.toList()
-        Session.init(app)
-    }
+    private fun save(vararg runs: Run) = showRuns(app, runs.toList())
 
     @Before
     fun forget() = forgetOtherTests(app)

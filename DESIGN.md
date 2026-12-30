@@ -33,7 +33,7 @@ How the BusPlanner portal works is in [`docs/PROTOCOL.md`](docs/PROTOCOL.md). Ve
 - The app takes one BusPlanner login: portal address, email and password.
   - **Portal address:** any BusPlanner portal, any domain (e.g. `example.mybusplanner.ca`, `busplanner.com`). Any `https://` address; a bare host gets `https://`; a path pasted from the browser is dropped (only the origin is kept); plain `http://` is refused, so the password never travels unencrypted.
   - Before logging in, the app checks that the address serves a BusPlanner login form ("No BusPlanner login page at this address" otherwise, "BusPlanner isn't answering (HTTP 503)" when it is down).
-  - Kept with the login and cleared on logout. The BusPlanner page shows it with the email (§5.2.1).
+  - Kept on logout, with the email, for the next login. The BusPlanner page shows it with the email (§5.2.1).
 - Every student on that account is available.
 - **Several children on several buses:** every run of the account can be watched, also at the same time. Each has its own notification, alarm, delay and end; what happens to one leaves the others alone.
 - The app has no other notion of users.
@@ -110,7 +110,7 @@ This is a dedicated screen, not a pop-up, so the user sees exactly what the resc
 - A change still waiting when the next rescan changes the same run again becomes one change, from the oldest past to the latest new. One that went back to its past values disappears.
 - The daily rescan runs apart from the watching, so turning the Alarm switch off right after the start doesn't cancel it. A failed rescan is only logged; the next period tries again.
 - A watched run whose key disappears after a rescan stops watching, with the reason logged.
-- The first scan after logging in has nothing to compare with.
+- The first scan of an account has nothing to compare with.
 
 ### 3.3 Data model
 
@@ -257,7 +257,7 @@ Opened from **Settings ›** in the run list's header. Settings is how the phone
 ### 5.2.1 BusPlanner page
 
 Opened from **BusPlanner ›** in the run list's header, beside **Settings ›**. Everything that comes from BusPlanner; Settings keeps how the phone reacts.
-- **Account:** the portal and email, and **Log out**.
+- **Account:** the portal and email, and **Log out**, which forgets the password only. Logging in again with the same email brings back the runs with their settings; another email starts with new runs.
 - **Reload from BusPlanner:** **Reload**, with the last one: "Last: today 7:03 AM (daily) · no change" (or "by hand", "2 change(s)"). Changes found open the Changes screen. It also fetches today's notices.
 - **Schedule changes:** "N waiting · See changes ›", or "None waiting." The card on the run list stays.
 - Today's notices are not here: they show beside each run on the bus cards (§7.3).

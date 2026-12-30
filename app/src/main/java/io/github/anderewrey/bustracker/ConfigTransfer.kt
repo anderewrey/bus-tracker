@@ -133,7 +133,7 @@ fun importFromOfficial(context: Context): String {
 
     Session.init(context)
     Scheduler.reschedule(context)
-    val runs = Session.runs.value.size
+    val runs = store.runs.size
     val zones = Session.zones.value.size
     AppLog.log("configuration imported from Bus Tracker: $runs runs, $zones zones${if (store.hasLogin) "" else ", no sign-in"}")
     return "Imported: $runs runs, $zones zones." + if (store.hasLogin) "" else " Sign in again: the password couldn't be copied."

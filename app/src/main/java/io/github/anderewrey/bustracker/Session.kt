@@ -367,20 +367,27 @@ object Session {
                 loggedIn = true
             }
         }
-        Store(context).saveLogin(portal, email, password)
+        val store = Store(context)
+        // Another account's runs aren't this one's; the same email finds its own again, whatever its password.
+        if (!email.equals(store.email, ignoreCase = true)) store.clear()
+        store.saveLogin(portal, email, password)
+        init(context)
+        // The scan does it too, but it can fail: the runs found again must still be watched.
+        Scheduler.reschedule(context)
         scan(context, "login")
     }
 
-    /** Loads what the screens show from the saved state; called once when the app process starts. */
+    /** Loads what the screens show from the saved state; called when the app process starts and at login. */
     fun init(context: Context) {
         val store = Store(context)
         store.dropNames()
+        _zones.value = ZoneStore(context).zones
+        if (!store.loggedIn) return
         _runs.value = store.runs
         _changes.value = store.changes
         _rang.value = store.rang
         _headsUp.value = store.headsUp
         _choices.value = store.choices
-        _zones.value = ZoneStore(context).zones
         refreshSchools(context)
         settleAutoStart(context)
     }
@@ -419,7 +426,7 @@ object Session {
             school
         }
         val past = store.runs
-        // The first scan after logging in has nothing to compare with.
+        // The first scan of an account has nothing to compare with.
         val fresh = if (past.isEmpty()) emptyList() else diffRuns(past, scanned, LocalDateTime.now().withNano(0))
         val runs = carryConfiguration(scanned, fresh, past, _zones.value)
         store.runs = runs
@@ -945,7 +952,7 @@ object Session {
         Scheduler.cancel(context)
         loggedIn = false
         client = null
-        Store(context).clear()
+        Store(context).logout()
         _status.value = emptyMap()
         _runs.value = emptyList()
         _changes.value = emptyList()

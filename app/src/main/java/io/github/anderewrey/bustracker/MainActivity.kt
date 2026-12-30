@@ -121,7 +121,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // A period under way with its Alarm switch on but not watching (phone off at its start): start it.
-        if (Store(this).runs.isNotEmpty()) {
+        if (Session.runs.value.isNotEmpty()) {
             Session.catchUp(this)
             // Today's BusPlanner notices on every run's card, watched or not.
             lifecycleScope.launch { Session.refreshNotices(this@MainActivity) }

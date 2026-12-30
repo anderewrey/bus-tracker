@@ -69,6 +69,9 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
     var unreachable = false
     /** The parent changed the password on the portal: the one the app knows is refused. */
     var passwordChanged = false
+    /** The account the portal accepts. */
+    var user = USER
+    var password = PASSWORD
 
     /** How many times a login was refused. */
     var refusals = 0
@@ -114,7 +117,7 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
     }
 
     private fun login(form: Map<String, String>): MockResponse {
-        if (passwordChanged || form[LOGIN_USER] != USER || form[LOGIN_PASSWORD] != PASSWORD) {
+        if (passwordChanged || !form[LOGIN_USER].equals(user, ignoreCase = true) || form[LOGIN_PASSWORD] != password) {
             refusals++
             return page("The login was not accepted")
         }

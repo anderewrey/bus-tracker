@@ -50,8 +50,7 @@ class RunSetupTest {
     fun openThePickup() {
         forgetOtherTests(app)
         ZoneStore(app).zones = listOf(home, ahead)
-        Store(app).runs = listOf(am, pm)
-        Session.init(app)
+        showRuns(app, listOf(am, pm))
         screen.setContent {
             val runs by Session.runs.collectAsState()
             RunScreen(runs.first { it.key == am.key }, onBack = {}, onChanges = {})
