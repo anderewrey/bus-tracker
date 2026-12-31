@@ -4,6 +4,8 @@ What changed in each version. Each section is the text of that version's [releas
 
 ## Since last release
 
+## 0.26
+
 ### Improved
 
 - When BusPlanner can't be read for 3 minutes, a notification tells you to watch for the bus yourself. It sounds every minute until you answer it.
