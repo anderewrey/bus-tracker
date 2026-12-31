@@ -36,6 +36,7 @@ class SchoolMorningTest {
     private val alarm = "B101 entered Home zone"
     private val tracking = "B101 AM"
     private val noVehicle = "B101: BusPlanner reports no vehicle"
+    private val outage = "B101: no alarm while BusPlanner can't be read"
     private val refused = "Watching stopped: BusPlanner login refused"
     private val nothing = emptyList<String>()
     private val late15 = "Delayed 15 minutes from original time"
@@ -96,16 +97,16 @@ class SchoolMorningTest {
     fun theAlarmRingsThoughBusPlannerWasDownAtTheStart() {
         portal.down = true
         phone.startsAt("7:03", onItsWay)
-        phone.check("7:10", onItsWay)
+        phone.check("7:05", onItsWay)
         assertEquals(setOf(run.key), phone.watching)
-        assertEquals("nothing to do for the parent", listOf(tracking), phone.shown)
+        assertEquals("maybe a short cut", listOf(tracking), phone.shown)
         portal.down = false
         phone.check("7:20", onItsWay)
         phone.check("7:32", atTheStop)
         assertEquals(listOf(alarm), phone.ringing)
     }
 
-    /** Down for the whole period: watching ends at its usual time. */
+    /** Down for the whole period: watching ends at its usual time, and the warning waits for the parent. */
     @Test
     fun busPlannerDownForTheWholePeriod() {
         portal.down = true
@@ -114,7 +115,53 @@ class SchoolMorningTest {
         assertEquals(setOf(run.key), phone.watching)
         phone.check("8:04", pastTheStop)
         assertEquals(emptySet<String>(), phone.watching)
+        assertEquals(listOf(outage), phone.shown)
+        phone.tap("Got it", outage)
         assertEquals(nothing, phone.shown)
+    }
+
+    /** The parent answers the warning: it is over until the next outage. */
+    @Test
+    fun anOutageIsSaidUntilAcknowledged() {
+        phone.startsAt("7:03", onItsWay)
+        portal.down = true
+        phone.check("7:10", onItsWay)
+        phone.check("7:12", onItsWay)
+        assertEquals(listOf(tracking), phone.shown)
+        phone.check("7:13", onItsWay)
+        assertEquals(setOf(tracking, outage), phone.shown.toSet())
+        assertEquals(
+            "No bus position since 7:10 AM (HTTP 503). Watch for the bus yourself; the app keeps trying.",
+            phone.textOf(outage),
+        )
+        phone.clear(outage)
+        phone.check("7:14", onItsWay)
+        assertEquals("said again", setOf(tracking, outage), phone.shown.toSet())
+        phone.tap("Got it", outage)
+        phone.check("7:20", onItsWay)
+        assertEquals("acknowledged", listOf(tracking), phone.shown)
+
+        portal.down = false
+        phone.check("7:21", onItsWay)
+        portal.down = true
+        phone.check("7:22", onItsWay)
+        phone.check("7:25", onItsWay)
+        assertEquals("another outage", setOf(tracking, outage), phone.shown.toSet())
+        portal.down = false
+        phone.check("7:32", atTheStop)
+        assertEquals("the alarm says more", listOf(alarm), phone.shown)
+    }
+
+    /** The bus came: no alarm is expected any more. */
+    @Test
+    fun anOutageAfterTheAlarmIsNotSaid() {
+        phone.startsAt("7:03", onItsWay)
+        phone.check("7:32", atTheStop)
+        phone.tap("Silence", alarm)
+        portal.down = true
+        phone.check("7:33", atTheStop)
+        phone.check("7:40", atTheStop)
+        assertEquals(listOf(tracking), phone.shown)
     }
 
     /** The parent changed the password on BusPlanner's site the evening before. */
@@ -145,7 +192,7 @@ class SchoolMorningTest {
     fun theAlarmRingsAfterANetworkCut() {
         phone.startsAt("7:03", onItsWay)
         portal.unreachable = true
-        for (time in listOf("7:10", "7:11", "7:12", "7:13")) phone.check(time, onItsWay)
+        for (time in listOf("7:10", "7:11", "7:12")) phone.check(time, onItsWay)
         assertEquals(setOf(run.key), phone.watching)
         assertEquals(listOf(tracking), phone.shown)
         portal.unreachable = false

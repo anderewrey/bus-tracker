@@ -22,6 +22,7 @@ import io.github.anderewrey.bustracker.data.AppSettings
 import io.github.anderewrey.bustracker.data.Run
 import io.github.anderewrey.bustracker.data.RunChange
 import io.github.anderewrey.bustracker.data.Store
+import io.github.anderewrey.bustracker.data.clock
 import java.time.LocalDate
 import io.github.anderewrey.bustracker.data.periodOn
 import io.github.anderewrey.bustracker.net.BusAlert
@@ -42,6 +43,8 @@ import java.time.LocalDateTime
 
 const val EXTRA_RUN = "run"
 const val EXTRA_SCREEN = "screen"
+/** Opened from an outage warning, which that acknowledges. */
+const val EXTRA_OUTAGE = "outage"
 const val SCREEN_CHANGES = "changes"
 const val SCREEN_RUNS = "runs"
 const val SCREEN_BUSPLANNER = "busplanner"
@@ -61,6 +64,9 @@ private fun noticeId(key: String) = key.hashCode() + 3
 
 /** The run's heads-up notification: apart from the run's own, so the alarm can't replace it. */
 private fun headsUpId(key: String) = key.hashCode() + 5
+
+/** The run's outage warning. */
+private fun outageId(key: String) = key.hashCode() + 6
 
 /** The run's own notification: the tracking line while watching, the main-zone alarm while it rings. */
 private fun runNotificationId(key: String) = key.hashCode()
@@ -94,6 +100,18 @@ private fun serviceIntent(context: Context, action: String, key: String): Pendin
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
+/** What the alerts with a sound of their own share. */
+private fun alertBuilder(context: Context, type: Ringing, title: String, text: String?, open: PendingIntent): Notification.Builder {
+    val b = Notification.Builder(context, channelId(context, type))
+        .setSmallIcon(R.drawable.ic_bus)
+        .setContentTitle(title)
+        .setContentText(text)
+        .setContentIntent(open)
+    // Do Not Disturb lets alarms through; the channel's sound is an alarm too (Channels.kt).
+    if (AppSettings(context).quietOverride) b.setCategory(Notification.CATEGORY_ALARM)
+    return b
+}
+
 /**
  * The main-zone alarm, posted in place of the run's tracking notification (one notification per
  * run). The only alert that rings like a ringtone (insistent) until it is opened, silenced, swiped
@@ -103,31 +121,19 @@ private fun serviceIntent(context: Context, action: String, key: String): Pendin
 fun zoneAlert(context: Context, key: String, title: String, text: String): Notification {
     val open = openAppIntent(context, runNotificationId(key)) { putExtra(EXTRA_RUN, key) }
     val silence = serviceIntent(context, MonitorService.ACTION_SILENCE, key)
-    val b = Notification.Builder(context, channelId(context, Ringing.MAIN_ZONE))
-        .setSmallIcon(R.drawable.ic_bus)
-        .setContentTitle(title)
-        .setContentText(text)
-        .setContentIntent(open)
+    val n = alertBuilder(context, Ringing.MAIN_ZONE, title, text, open)
         .setDeleteIntent(silence)
         .addAction(Notification.Action.Builder(null, "Open map", open).build())
         .addAction(Notification.Action.Builder(null, "Silence", silence).build())
-    // Do Not Disturb lets alarms through; the channel's sound is an alarm too (Channels.kt).
-    if (AppSettings(context).quietOverride) b.setCategory(Notification.CATEGORY_ALARM)
-    val n = b.build()
+        .build()
     n.flags = n.flags or Notification.FLAG_INSISTENT
     return n
 }
 
 /** An alert that sounds once, on its [type]'s own channel; opening it opens the run's map. [long]: the text when expanded. */
 private fun soundOnceAlert(context: Context, type: Ringing, key: String, id: Int, title: String, text: String?, long: String? = null): Notification {
-    val b = Notification.Builder(context, channelId(context, type))
-        .setSmallIcon(R.drawable.ic_bus)
-        .setContentTitle(title)
-        .setContentText(text)
-        .setContentIntent(openAppIntent(context, id) { putExtra(EXTRA_RUN, key) })
-        .setAutoCancel(true)
+    val b = alertBuilder(context, type, title, text, openAppIntent(context, id) { putExtra(EXTRA_RUN, key) }).setAutoCancel(true)
     if (long != null) b.setStyle(Notification.BigTextStyle().bigText(long))
-    if (AppSettings(context).quietOverride) b.setCategory(Notification.CATEGORY_ALARM)
     return b.build()
 }
 
@@ -144,6 +150,17 @@ fun noticeAlert(context: Context, key: String, alert: BusAlert): Notification {
  */
 fun headsUpAlert(context: Context, key: String, title: String, text: String? = null): Notification =
     soundOnceAlert(context, Ringing.HEADS_UP, key, headsUpId(key), title, text)
+
+/** The app can't watch the bus: it stays until the user opens it, on the run's map, or taps Got it. */
+private fun postOutage(context: Context, key: String, title: String, text: String) {
+    val open = openAppIntent(context, outageId(key)) { putExtra(EXTRA_RUN, key).putExtra(EXTRA_OUTAGE, true) }
+    val n = alertBuilder(context, Ringing.OUTAGE, title, text, open)
+        .setStyle(Notification.BigTextStyle().bigText(text))
+        .setOngoing(true)
+        .addAction(Notification.Action.Builder(null, "Got it", serviceIntent(context, MonitorService.ACTION_ACKNOWLEDGE, key)).build())
+        .build()
+    context.getSystemService(NotificationManager::class.java).notify(outageId(key), n)
+}
 
 /** Posts a test heads-up, so its sound can be checked too. */
 fun testHeadsUp(context: Context) {
@@ -279,6 +296,11 @@ class MonitorService : Service() {
                 if (ringing.contains(key)) AppLog.log("$key: alarm answered, monitoring goes on")
                 backToTracking(key, run)
             }
+            ACTION_ACKNOWLEDGE -> if (key != null) {
+                AppLog.log("$key: outage acknowledged")
+                watchers[key]?.acknowledgeOutage()
+                getSystemService(NotificationManager::class.java).cancel(outageId(key))
+            }
         }
         // Not when a start is on its way, as when a notification opens the app in the middle of a period.
         if (watchers.isEmpty()) stopSelf(startId)
@@ -381,6 +403,8 @@ class MonitorService : Service() {
         if (!keepAlarm) getSystemService(NotificationManager::class.java).cancel(runNotificationId(key))
         // The heads-up is only about this trip: it goes away with it, whatever ended watching.
         getSystemService(NotificationManager::class.java).cancel(headsUpId(key))
+        // Otherwise the outage warning stays until acknowledged: the bus may have come unseen.
+        if (byUser) getSystemService(NotificationManager::class.java).cancel(outageId(key))
         if (watchers.isEmpty()) {
             loop?.cancel()
             releaseWakeLock()
@@ -437,7 +461,7 @@ class MonitorService : Service() {
                 applyEvents(run, watchers.getValue(key).beforeCheck(run, now))
                 if (key !in watchers) continue
                 val status = Session.poll(this, run, manual)
-                watchers[key]?.let { applyEvents(run, it.check(run, Session.zones.value, status.reading, status.kept), status) }
+                watchers[key]?.let { applyEvents(run, it.check(run, Session.zones.value, status.reading, LocalDateTime.now(), status.kept), status) }
                 if (key in watchers) {
                     showStatus(run, status)
                     if (firstCheck.remove(key)) warnIfNoVehicle(run, status)
@@ -470,8 +494,9 @@ class MonitorService : Service() {
                 is WatchEvent.HeadsUp -> nm.notify(headsUpId(run.key), headsUpAlert(this, run.key, "$bus entered ${event.zone.name}"))
                 // The alarm rings until answered, for [RING_MS] at most, or until the bus leaves the zone.
                 is WatchEvent.Ring -> {
-                    // The alarm takes over from the heads-up: it goes away.
+                    // The alarm takes over from the heads-up, and from an outage now over: they go away.
                     nm.cancel(headsUpId(run.key))
+                    nm.cancel(outageId(run.key))
                     // In place of the tracking notification: one notification per run, not two.
                     ringing[run.key] = SystemClock.elapsedRealtime()
                     nm.notify(runNotificationId(run.key), zoneAlert(this, run.key, "$bus entered ${event.zone.name}", status?.line.orEmpty()))
@@ -485,6 +510,10 @@ class MonitorService : Service() {
                         backToTracking(run.key, run)
                     }
                 }
+                is WatchEvent.Outage -> postOutage(
+                    this, run.key, "${run.bus}: no alarm while BusPlanner can't be read",
+                    "No bus position since ${clock(event.since)} (${status?.problem}). Watch for the bus yourself; the app keeps trying.",
+                )
                 is WatchEvent.Parked -> Session.markParked(this, event.school.name, event.spot, pm = run.isPm)
                 is WatchEvent.End -> stop(run.key, event.reason)
                 is WatchEvent.PeriodOver -> stop(run.key, "monitoring period ended")
@@ -552,7 +581,11 @@ class MonitorService : Service() {
     /** BusPlanner refused the login, the same for every run. No alarm can ring any more: say so. */
     private fun loginRefused() {
         val keys = watchers.keys.toList()
-        for (key in keys) stop(key, "login refused")
+        for (key in keys) {
+            stop(key, "login refused")
+            // This notification says more.
+            getSystemService(NotificationManager::class.java).cancel(outageId(key))
+        }
         postBusAlert(
             this, LOGIN_ID, "Watching stopped: BusPlanner login refused",
             "No alarm for ${keys.joinToString()}. If your password changed, log out, then log in with the new one.", SCREEN_BUSPLANNER,
@@ -594,6 +627,7 @@ class MonitorService : Service() {
         const val ACTION_START = "io.github.anderewrey.bustracker.START"
         const val ACTION_STOP = "io.github.anderewrey.bustracker.STOP"
         const val ACTION_SILENCE = "io.github.anderewrey.bustracker.SILENCE"
+        const val ACTION_ACKNOWLEDGE = "io.github.anderewrey.bustracker.ACKNOWLEDGE"
         const val ACTION_STOP_WATCHING = "io.github.anderewrey.bustracker.STOP_WATCHING"
 
         fun start(context: Context, key: String) {
@@ -605,6 +639,11 @@ class MonitorService : Service() {
         /** The app was opened from one of the run's notifications: that answers its alarm. */
         fun silence(context: Context, key: String) {
             context.startService(Intent(context, MonitorService::class.java).setAction(ACTION_SILENCE).putExtra(EXTRA_RUN, key))
+        }
+
+        /** The app was opened from the run's outage warning. */
+        fun acknowledgeOutage(context: Context, key: String) {
+            context.startService(Intent(context, MonitorService::class.java).setAction(ACTION_ACKNOWLEDGE).putExtra(EXTRA_RUN, key))
         }
 
         fun stop(context: Context, key: String) {
