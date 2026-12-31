@@ -69,6 +69,8 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
     var unreachable = false
     /** The parent changed the password on the portal: the one the app knows is refused. */
     var passwordChanged = false
+    /** BusPlanner accepts a login, then answers its pages with an error. */
+    var pagesDown = false
     /** The account the portal accepts. */
     var user = USER
     var password = PASSWORD
@@ -109,6 +111,7 @@ class FakePortal(private val https: Boolean = false) : ExternalResource() {
             // The real one answers without a login too.
             path == ALERTS_PATH -> MockResponse(body = "${noticesPage()}")
             !loggedIn -> redirect(LOGIN)
+            pagesDown -> MockResponse(code = 503)
             path == INFO_PAGE -> page(children(form[STUDENTS_DDL]) + stopRows(form[STUDENTS_DDL] ?: buses.keys.first()))
             path == SCHOOL_PAGE && schools.isNotEmpty() -> page(schoolList(form[SCHOOL_LIST]))
             path == PAGE.substringBefore('?') -> if (MAP_REFRESH in form) refresh(form.getValue(STUDENTS_DDL)) else page(children(form[STUDENTS_DDL]))

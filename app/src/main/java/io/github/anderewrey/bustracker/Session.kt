@@ -377,7 +377,13 @@ object Session {
         init(context)
         // The scan does it too, but it can fail: the runs found again must still be watched.
         Scheduler.reschedule(context)
-        scan(context, "login")
+        // A refused login ended the period under way: it goes on after this one.
+        saveChoices(context, _choices.value.copy(ended = emptyMap()))
+        try {
+            scan(context, "login")
+        } finally {
+            catchUp(context)
+        }
     }
 
     /** Loads what the screens show from the saved state; called when the app process starts and at login. */

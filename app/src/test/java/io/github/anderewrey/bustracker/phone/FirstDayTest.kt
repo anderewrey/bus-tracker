@@ -111,6 +111,29 @@ class FirstDayTest {
         assertEquals("today 06:53", phone.nextStart)
     }
 
+    /** The refused login stopped the period under way. */
+    @Test
+    fun aNewLoginGoesOnWatching() {
+        logIn()
+        Session.saveZone(context, "B101 AM", home)
+        Session.setDays(context, "B101 AM", DayOfWeek.entries.toSet())
+        portal.passwordChanged = true
+        portal.dropSession()
+        phone.startsAt("7:03", onItsWay)
+        assertEquals(emptySet<String>(), phone.watching)
+        screen.tap("BusPlanner ›")
+        screen.tap("Log out")
+        portal.passwordChanged = false
+        portal.pagesDown = true
+        type(FakePortal.PASSWORD)
+        screen.waitFor(phone, "HTTP 503")
+        portal.pagesDown = false
+        phone.runService()
+        phone.check("7:10", onItsWay)
+        assertEquals(setOf("B101 AM"), phone.watching)
+        assertEquals("the refused login is over", listOf("B101 AM"), phone.shown)
+    }
+
     @Test
     fun anotherEmailStartsWithNewRuns() {
         setUpThenLogOut()

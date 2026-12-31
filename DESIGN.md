@@ -257,7 +257,7 @@ Opened from **Settings ›** in the run list's header. Settings is how the phone
 ### 5.2.1 BusPlanner page
 
 Opened from **BusPlanner ›** in the run list's header, beside **Settings ›**. Everything that comes from BusPlanner; Settings keeps how the phone reacts.
-- **Account:** the portal and email, and **Log out**, which forgets the password only. Logging in again with the same email brings back the runs with their settings; another email starts with new runs.
+- **Account:** the portal and email, and **Log out**, which forgets the password only. Logging in again with the same email brings back the runs with their settings, and a period under way goes on; another email starts with new runs.
 - **Reload from BusPlanner:** **Reload**, with the last one: "Last: today 7:03 AM (daily) · no change" (or "by hand", "2 change(s)"). Changes found open the Changes screen. It also fetches today's notices.
 - **Schedule changes:** "N waiting · See changes ›", or "None waiting." The card on the run list stays.
 - Today's notices are not here: they show beside each run on the bus cards (§7.3).
