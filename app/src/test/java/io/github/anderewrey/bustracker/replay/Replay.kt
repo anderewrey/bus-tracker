@@ -73,14 +73,15 @@ fun replay(
         if (Act.SwitchOffAndOn in now) marks.switchedOn()
         if (Act.AppRestarts in now || Act.SwitchOffAndOn in now) watcher = start()
 
-        val before = watcher.beforeCheck(current, DAY.atTime(LocalTime.parse(check.time)))
+        val at = DAY.atTime(LocalTime.parse(check.time))
+        val before = watcher.beforeCheck(current, at)
         before.forEach { decided += check.time to it }
         if (WatchEvent.PeriodOver in before) break
 
         val fails = Act.CheckFails in now
         val seen = check.takeUnless { Act.NoPosition in now }
         if (!fails) reading = Reading(seen?.lat, seen?.lon, run.lat, run.lon, runLabel = null, updated = null, reported = null, bulletin = null)
-        val events = watcher.check(current, zones, reading, kept = fails)
+        val events = watcher.check(current, zones, reading, at, kept = fails)
         events.forEach { decided += check.time to it }
         if (events.any { it is WatchEvent.End }) break
 

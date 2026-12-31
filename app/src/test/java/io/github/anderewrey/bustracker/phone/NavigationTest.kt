@@ -28,6 +28,7 @@ import io.github.anderewrey.bustracker.net.StopRow
 import io.github.anderewrey.bustracker.portal.FakePortal
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -297,6 +298,21 @@ class NavigationTest {
         morning.startsAt("7:03", null)
         open()
         opensFromSettings("B101: BusPlanner reports no vehicle", list)
+    }
+
+    /** Opening the warning answers it. */
+    @Test
+    fun anOutageOpensTheMap() {
+        aSchoolDay()
+        morning.startsAt("7:03", onItsWay)
+        portal.down = true
+        morning.check("7:10", onItsWay)
+        morning.check("7:13", onItsWay)
+        open()
+        val outage = "B101: no alarm while BusPlanner can't be read"
+        opensFromSettings(outage, pickupMap)
+        morning.runService()
+        assertFalse(outage in morning.shown)
     }
 
     /** Opening the app is enough: it starts watching. */
