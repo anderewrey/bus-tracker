@@ -49,7 +49,8 @@ const val SCREEN_CHANGES = "changes"
 const val SCREEN_RUNS = "runs"
 const val SCREEN_BUSPLANNER = "busplanner"
 private const val CHANGES_ID = 0x5C4E
-private const val LOGIN_ID = 0x5C4F
+/** Stands for a run's key in the refused login's notification, which is about every run. */
+private const val LOGIN_KEY = "login"
 /**
  * How long the main-zone alarm takes the place of the tracking line: then the line comes back
  * and any sound left stops (DESIGN.md §7.2). A volume key stops the sound sooner.
@@ -65,7 +66,7 @@ private fun noticeId(key: String) = key.hashCode() + 3
 /** The run's heads-up notification: apart from the run's own, so the alarm can't replace it. */
 private fun headsUpId(key: String) = key.hashCode() + 5
 
-/** The run's outage warning. */
+/** The run's outage warning, or with [LOGIN_KEY] the refused login. */
 private fun outageId(key: String) = key.hashCode() + 6
 
 /** The run's own notification: the tracking line while watching, the main-zone alarm while it rings. */
@@ -151,9 +152,9 @@ fun noticeAlert(context: Context, key: String, alert: BusAlert): Notification {
 fun headsUpAlert(context: Context, key: String, title: String, text: String? = null): Notification =
     soundOnceAlert(context, Ringing.HEADS_UP, key, headsUpId(key), title, text)
 
-/** The app can't watch the bus: it stays until the user opens it, on the run's map, or taps Got it. */
-private fun postOutage(context: Context, key: String, title: String, text: String) {
-    val open = openAppIntent(context, outageId(key)) { putExtra(EXTRA_RUN, key).putExtra(EXTRA_OUTAGE, true) }
+/** The app can't watch the bus: it stays until the user opens it, on [screen] or the run's map, or taps Got it. */
+private fun postOutage(context: Context, key: String, title: String, text: String, screen: String? = null) {
+    val open = openAppIntent(context, outageId(key)) { putExtra(EXTRA_RUN, key).putExtra(EXTRA_OUTAGE, true).putExtra(EXTRA_SCREEN, screen) }
     val n = alertBuilder(context, Ringing.OUTAGE, title, text, open)
         .setStyle(Notification.BigTextStyle().bigText(text))
         .setOngoing(true)
@@ -462,6 +463,8 @@ class MonitorService : Service() {
                 if (key !in watchers) continue
                 val status = Session.poll(this, run, manual)
                 watchers[key]?.let { applyEvents(run, it.check(run, Session.zones.value, status.reading, LocalDateTime.now(), status.kept), status) }
+                // Watching goes on after a new login: the refused one is over.
+                if (!status.kept) getSystemService(NotificationManager::class.java).cancel(outageId(LOGIN_KEY))
                 if (key in watchers) {
                     showStatus(run, status)
                     if (firstCheck.remove(key)) warnIfNoVehicle(run, status)
@@ -586,9 +589,9 @@ class MonitorService : Service() {
             // This notification says more.
             getSystemService(NotificationManager::class.java).cancel(outageId(key))
         }
-        postBusAlert(
-            this, LOGIN_ID, "Watching stopped: BusPlanner login refused",
-            "No alarm for ${keys.joinToString()}. If your password changed, log out, then log in with the new one.", SCREEN_BUSPLANNER,
+        postOutage(
+            this, LOGIN_KEY, "Watching stopped: BusPlanner login refused",
+            "No alarm for ${keys.joinToString()}. Log out, then log in again, with the new password if it changed.", SCREEN_BUSPLANNER,
         )
     }
 

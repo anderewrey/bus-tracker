@@ -173,6 +173,8 @@ class SchoolMorningTest {
         assertEquals(listOf(refused), phone.shown)
         assertEquals("not tried again and again", 1, portal.refusals)
         assertEquals("tomorrow 07:03", phone.nextStart)
+        phone.tap("Got it", refused)
+        assertEquals(nothing, phone.shown)
     }
 
     /** The parent changes the password while the bus is on its way, and BusPlanner drops the login. */
